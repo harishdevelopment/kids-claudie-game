@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claudie's Beach Run</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6ecd9;
+    --ink: #3b2a20;
+    --claude: #d97757;
+    --claude-dark: #a8513a;
+    --frame: #3b2a20;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background:
+      radial-gradient(circle at 20% 10%, #fff7e8 0, transparent 40%),
+      repeating-linear-gradient(45deg, #f3e4cb 0 12px, var(--bg) 12px 24px);
+    color: var(--ink);
+    font-family: "Press Start 2P", ui-monospace, Menlo, monospace;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; padding: 16px;
+    user-select: none; -webkit-user-select: none;
+  }
+  h1 {
+    margin: 0; font-size: clamp(16px, 3.4vw, 32px); letter-spacing: 2px;
+    color: var(--claude);
+    text-shadow: 3px 3px 0 var(--claude-dark), 6px 6px 0 var(--ink);
+    text-align: center;
+  }
+  .tag { font-size: 10px; opacity: .7; margin-top: -8px; text-align: center; }
+  .screen {
+    width: min(960px, 100%);
+    padding: 10px;
+    background: var(--frame);
+    border-radius: 6px;
+    box-shadow: 0 0 0 4px var(--claude), 0 0 0 8px var(--frame), 10px 14px 0 8px rgba(59,42,32,.35);
+  }
+  canvas {
+    display: block; width: 100%; height: auto;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+    background: #8fd3ff; border-radius: 2px; cursor: pointer;
+    touch-action: manipulation;
+  }
+  .bar {
+    width: min(960px, 100%);
+    display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
+    font-size: 10px; line-height: 1.8;
+  }
+  .keys span {
+    display: inline-block; padding: 4px 8px; margin: 0 2px;
+    background: #fff; border: 3px solid var(--ink); border-radius: 3px;
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+  button {
+    font: inherit; font-size: 10px; cursor: pointer;
+    padding: 8px 12px; color: #fff; background: var(--claude);
+    border: 3px solid var(--ink); border-radius: 3px; box-shadow: 3px 3px 0 var(--ink);
+  }
+  button:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--ink); }
+</style>
+</head>
+<body>
+  <h1>CLAUDIE'S BEACH RUN</h1>
+  <div class="tag">help Claudie the crab hop over the seashells!</div>
+  <div class="screen"><canvas id="game" width="800" height="300"></canvas></div>
+  <div class="bar">
+    <div class="keys"><span>SPACE</span>/<span>&uarr;</span>/click = jump &nbsp; <span>P</span> pause &nbsp; <span>M</span> music</div>
+    <button id="muteBtn" type="button">&#9835; MUSIC: ON</button>
+  </div>
+
+<script>
+(() => {
+  const cv = document.getElementById('game');
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const W = cv.width, H = cv.height;
+  const GROUND = 262;          // y where feet / shell bottoms rest
+  const S = 4;                 // pixel scale for sprites
+  const FONT = '"Press Start 2P", Menlo, monospace';
+
+  // ---------- sprites ----------
+  function makeSprite(rows, pal) {
+    const w = Math.max(...rows.map(r => r.length)), h = rows.length;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    rows.forEach((r, y) => [...r].forEach((ch, x) => {
+      if (pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); }
+    }));
+    return c;
+  }
+  const crabPal = { O: '#d97757', L: '#ec9a7c', D: '#a8513a', K: '#1d1410', W: '#ffffff', P: '#f2a7a0' };
+
+  const crabWalkA = makeSprite([
+    "...LLLLLLLLLLLL...",
+    "...OOOOOOOOOOOO...",
+    "...OOKWOOOOKWOO...",
+    "...OOKKOOOOKKOO...",
+    "OOOOOPOOOOOOPOOOOO",
+    "DOOOOOOOOOOOOOOOOD",
+    "...OOOOOOOOOOOO...",
+    "...DDDDDDDDDDDD...",
+    "...D.D......D.D...",
+    "...D.D......D.D...",
+  ], crabPal);
+  const crabWalkB = makeSprite([
+    "...LLLLLLLLLLLL...",
+    "...OOOOOOOOOOOO...",
+    "...OOKWOOOOKWOO...",
+    "...OOKKOOOOKKOO...",
+    "OOOOOPOOOOOOPOOOOO",
+    "DOOOOOOOOOOOOOOOOD",
+    "...OOOOOOOOOOOO...",
+    "...DDDDDDDDDDDD...",
+    "....D.D....D.D....",
+    "....D.D....D.D....",
+  ], crabPal);
+  const crabJump = makeSprite([
+    "O................O",
+    "OO.LLLLLLLLLLLL.OO",
+    ".OOOOOOOOOOOOOOOO.",
+    "...OOKWOOOOKWOO...",
+    "...OOKKOOOOKKOO...",
+    "...OOPOOOOOOPOO...",
+    "...OOOOOOOOOOOO...",
+    "...DDDDDDDDDDDD...",
+    "..D.D........D.D..",
+    ".D..D........D..D.",
+  ], crabPal);
+  const crabOuch = makeSprite([
+    "...LLLLLLLLLLLL...",
+    "...OOOOOOOOOOOO...",
+    "...OKOKOOOOKOKO...",
+    "...OOKOOOOOOKOO...",
+    "OOOOKOKOOOOKOKOOOO",
+    "DOOOOOOOKKOOOOOOOD",
+    "...OOOOOOOOOOOO...",
+    "...DDDDDDDDDDDD...",
+    "...D.D......D.D...",
+    "...D.D......D.D...",
+  ], crabPal);
+
+  const bowSprite = makeSprite([
+    "DD...DD",
+    "DPD.DPD",
+    "DLPKPLD",
+    "DPD.DPD",
+    "DD...DD",
+  ], { D: '#b8326c', P: '#ff6fa8', L: '#ffb3d1', K: '#e0457f' });
+
+  const shellSprites = [
+    makeSprite([ // scallop
+      "....DDDDD....",
+      "..DDCPCPCDD..",
+      ".DCPCPCPCPCD.",
+      "DCPCPCPCPCPCD",
+      "DCPCPCPCPCPCD",
+      ".DCPCPCPCPCD.",
+      "..DCPCPCPCD..",
+      "...DCPCPCD...",
+      "..DDDDDDDDD..",
+      "..DD.....DD..",
+    ], { D: '#9c4a5e', P: '#f49ab0', C: '#ffe0e6' }),
+    makeSprite([ // spiral snail shell
+      "...DDDDD....",
+      ".DDYYYYYDD..",
+      ".DYTTTTTYD..",
+      "DYTYYYYYTYD.",
+      "DYTYDDDYTYD.",
+      "DYTYDTDYTYD.",
+      "DYTYYDYYTYD.",
+      ".DYTTTTTYDDD",
+      "DDDDDDDDDDDD",
+    ], { D: '#8a5a2b', Y: '#ffd38a', T: '#e89b4c' }),
+    makeSprite([ // little clam
+      "..DDDDDD..",
+      ".DTYTYTYD.",
+      "DTYTYTYTYD",
+      "DYTYTYTYTD",
+      ".DDDDDDDD.",
+    ], { D: '#3d6b8a', Y: '#bfe6ff', T: '#7fc4ec' }),
+  ];
+
+  const cloudSprites = [
+    makeSprite([
+      "........WWWW............",
+      "......WWWWWWW...........",
+      "...WWWWWWWWWWWWW........",
+      ".WWWWWWWWWWWWWWWWWW.....",
+      "WWWWWWWWWWWWWWWWWWWWWW..",
+      "BWWWWWWWWWWWWWWWWWWWWWB.",
+      ".BBBBBBBBBBBBBBBBBBBBB..",
+    ], { W: '#ffffff', B: '#cfe9ff' }),
+    makeSprite([
+      ".....WWW......",
+      "..WWWWWWWW....",
+      "WWWWWWWWWWWWW.",
+      "BWWWWWWWWWWWB.",
+      ".BBBBBBBBBBB..",
+    ], { W: '#ffffff', B: '#cfe9ff' }),
+  ];
+
+  function draw(spr, x, y, scale = S) {
+    ctx.drawImage(spr, Math.round(x), Math.round(y), spr.width * scale, spr.height * scale);
+  }
+
+  // ---------- audio ----------
+  let actx = null, master = null, musicGain = null, noiseBuf = null;
+  let muted = false;
+  try { muted = localStorage.getItem('claudie-muted') === '1'; } catch (e) {}
+
+  function initAudio() {
+    if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    actx = new AC();
+    master = actx.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(actx.destination);
+    musicGain = actx.createGain(); musicGain.gain.value = 0.55; musicGain.connect(master);
+    noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.1, actx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+  function tone(dest, type, freq, t, dur, vol, slideTo) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function hat(t, vol) {
+    const s = actx.createBufferSource(); s.buffer = noiseBuf;
+    const f = actx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000;
+    const g = actx.createGain();
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    s.connect(f); f.connect(g); g.connect(musicGain); s.start(t); s.stop(t + 0.06);
+  }
+
+  // Original sunny chiptune: 8 bars of eighth notes (C - F - G - C | Am - F - G - C)
+  const _ = null;
+  const MELODY = [
+    72,76,79,76, 81,79,76,74,   77,_,77,76, 74,72,74,_,
+    74,79,83,79, 81,79,77,76,   74,72,74,76, 72,_,_,_,
+    76,72,76,81, 79,76,72,76,   77,81,84,81, 79,77,76,77,
+    79,_,79,81, 83,81,79,74,    76,74,72,_, 72,_,84,_,
+  ];
+  const BASS_ROOTS = [48, 53, 55, 48, 45, 53, 55, 48];
+  const TEMPO = 144, STEP = 60 / TEMPO / 2;
+  let musicOn = false, nextStepTime = 0, stepIdx = 0, schedTimer = null;
+
+  function scheduler() {
+    while (nextStepTime < actx.currentTime + 0.12) {
+      const i = stepIdx % MELODY.length;
+      const n = MELODY[i];
+      if (n !== null) tone(musicGain, 'square', mtof(n), nextStepTime, STEP * 0.9, 0.12);
+      const root = BASS_ROOTS[Math.floor(i / 8)];
+      tone(musicGain, 'triangle', mtof(i % 2 ? root + 12 : root), nextStepTime, STEP * 0.85, 0.35);
+      hat(nextStepTime, i % 2 ? 0.05 : 0.12);
+      nextStepTime += STEP; stepIdx++;
+    }
+  }
+  function startMusic() {
+    if (!actx || musicOn) return;
+    musicOn = true; stepIdx = 0; nextStepTime = actx.currentTime + 0.05;
+    schedTimer = setInterval(scheduler, 25);
+  }
+  function stopMusic() { musicOn = false; clearInterval(schedTimer); }
+
+  const sfx = {
+    jump()  { if (actx) tone(master, 'square', 380, actx.currentTime, 0.16, 0.18, 880); },
+    point() { if (!actx) return; const t = actx.currentTime;
+              tone(master, 'square', mtof(84), t, 0.08, 0.15); tone(master, 'square', mtof(91), t + 0.08, 0.14, 0.15); },
+    over()  { if (!actx) return; const t = actx.currentTime;
+              [72, 67, 64, 60].forEach((n, k) => tone(master, 'square', mtof(n), t + k * 0.15, 0.16, 0.18)); },
+  };
+
+  const muteBtn = document.getElementById('muteBtn');
+  function setMuted(m) {
+    muted = m;
+    if (master) master.gain.value = muted ? 0 : 0.5;
+    muteBtn.innerHTML = muted ? '&#9835; MUSIC: OFF' : '&#9835; MUSIC: ON';
+    try { localStorage.setItem('claudie-muted', muted ? '1' : '0'); } catch (e) {}
+  }
+  setMuted(muted);
+  muteBtn.addEventListener('click', e => { e.stopPropagation(); initAudio(); setMuted(!muted); muteBtn.blur(); });
+
+  // ---------- game state ----------
+  let best = 0;
+  try { best = parseInt(localStorage.getItem('claudie-best') || '0', 10) || 0; } catch (e) {}
+
+  let state = 'title';   // title | play | pause | over
+  const crab = { x: 90, y: 0, vy: 0, onGround: true, w: 18 * S, h: 10 * S };
+  let shells, speed, distance, score, nextShellIn, walkT, overT, particles, lastMilestone;
+  const clouds = [
+    { x: 80,  y: 30, t: 0, f: 0.15 }, { x: 360, y: 60, t: 1, f: 0.25 },
+    { x: 620, y: 25, t: 0, f: 0.18 }, { x: 900, y: 70, t: 1, f: 0.22 },
+  ];
+  let groundOffset = 0, waveT = 0, titleT = 0;
+
+  function reset() {
+    crab.y = GROUND - crab.h; crab.vy = 0; crab.onGround = true;
+    shells = []; particles = [];
+    speed = 330; distance = 0; score = 0; lastMilestone = 0;
+    nextShellIn = 500; walkT = 0;
+  }
+  reset();
+
+  function jump() {
+    if (crab.onGround) {
+      crab.vy = -830; crab.onGround = false; sfx.jump();
+      for (let i = 0; i < 6; i++) particles.push({
+        x: crab.x + 20 + Math.random() * 32, y: GROUND - 2,
+        vx: -60 - Math.random() * 120, vy: -60 - Math.random() * 90, life: 0.4,
+      });
+    }
+  }
+  let jumpHeld = false;
+
+  function press() {
+    initAudio();
+    if (state === 'title') { reset(); state = 'play'; startMusic(); jump(); }
+    else if (state === 'play') { jump(); }
+    else if (state === 'over' && overT > 0.5) { reset(); state = 'play'; startMusic(); }
+    else if (state === 'pause') { state = 'play'; startMusic(); }
+    jumpHeld = true;
+  }
+  function release() {
+    jumpHeld = false;
+    if (state === 'play' && crab.vy < -380) crab.vy = -380; // short hop when tapped
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault(); if (!e.repeat) press();
+    } else if (e.code === 'KeyP') {
+      if (state === 'play') { state = 'pause'; stopMusic(); }
+      else if (state === 'pause') { state = 'play'; startMusic(); }
+    } else if (e.code === 'KeyM') { initAudio(); setMuted(!muted); }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') release();
+  });
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
+  window.addEventListener('pointerup', release);
+  window.addEventListener('blur', () => { if (state === 'play') { state = 'pause'; stopMusic(); } });
+
+  function spawnShell() {
+    const t = Math.random() < 0.4 ? 2 : Math.random() < 0.5 ? 0 : 1;
+    const spr = shellSprites[t];
+    shells.push({ x: W + 10, spr, w: spr.width * S, h: spr.height * S });
+    // occasionally a pair of little clams once things get going
+    if (speed > 450 && t === 2 && Math.random() < 0.35) {
+      shells.push({ x: W + 10 + spr.width * S + 6, spr, w: spr.width * S, h: spr.height * S });
+    }
+    const minGap = 260 + speed * 0.35, maxGap = minGap + 340;
+    nextShellIn = minGap + Math.random() * (maxGap - minGap);
+  }
+
+  function hit(s) {
+    const cx1 = crab.x + 16, cx2 = crab.x + crab.w - 16, cy1 = crab.y + 10, cy2 = crab.y + crab.h - 4;
+    const sx1 = s.x + 6, sx2 = s.x + s.w - 6, sy1 = GROUND - s.h + 6, sy2 = GROUND;
+    return cx1 < sx2 && cx2 > sx1 && cy1 < sy2 && cy2 > sy1;
+  }
+
+  // ---------- update ----------
+  function update(dt) {
+    titleT += dt; waveT += dt;
+    const scroll = state === 'play' ? speed : state === 'title' ? 120 : 0;
+    clouds.forEach(c => {
+      c.x -= scroll * c.f * dt + (state === 'pause' ? 0 : 8 * dt);
+      if (c.x < -120) { c.x = W + Math.random() * 200; c.y = 15 + Math.random() * 70; }
+    });
+    groundOffset = (groundOffset + scroll * dt) % 64;
+
+    particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.life -= dt; });
+    particles = particles.filter(p => p.life > 0);
+
+    if (state === 'over') { overT += dt; return; }
+    if (state !== 'play') return;
+
+    speed = Math.min(780, speed + 9 * dt);
+    distance += speed * dt;
+    score = Math.floor(distance / 12);
+    if (Math.floor(score / 100) > lastMilestone) { lastMilestone = Math.floor(score / 100); sfx.point(); }
+
+    // crab physics
+    crab.vy += (jumpHeld && crab.vy < 0 ? 2100 : 2700) * dt;
+    crab.y += crab.vy * dt;
+    if (crab.y >= GROUND - crab.h) { crab.y = GROUND - crab.h; crab.vy = 0; crab.onGround = true; }
+    walkT += dt * speed / 40;
+
+    // shells
+    nextShellIn -= speed * dt;
+    if (nextShellIn <= 0) spawnShell();
+    shells.forEach(s => s.x -= speed * dt);
+    shells = shells.filter(s => s.x + s.w > -20);
+
+    if (shells.some(hit)) {
+      state = 'over'; overT = 0; stopMusic(); sfx.over();
+      if (score > best) { best = score; try { localStorage.setItem('claudie-best', String(best)); } catch (e) {} }
+    }
+  }
+
+  // ---------- render ----------
+  function px(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+
+  function drawBackground() {
+    // sky bands (8-bit style, no smooth gradient)
+    const sky = ['#7cc8f7', '#8fd3ff', '#a4dcff', '#bde5ff', '#d6eeff', '#ffeccc'];
+    const bandH = 200 / sky.length;
+    sky.forEach((c, i) => px(0, i * bandH, W, Math.ceil(bandH), c));
+    // sun
+    const sx = 700, sy = 55;
+    for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) {
+      const d = x * x + y * y;
+      if (d <= 36) px(sx + x * 4, sy + y * 4, 4, 4, d < 16 ? '#fff4b0' : '#ffd66b');
+    }
+    // clouds
+    clouds.forEach(c => draw(cloudSprites[c.t], c.x, c.y, 4));
+    // sea
+    px(0, 196, W, 44, '#3aa7d8');
+    px(0, 196, W, 6, '#2b8fc2');
+    for (let i = 0; i < 26; i++) {
+      const wx = ((i * 67 + waveT * 30) % (W + 40)) - 20;
+      const wy = 208 + (i % 3) * 10 + Math.round(Math.sin(waveT * 2 + i) * 2);
+      px(wx, wy, 16, 4, '#8ad7f5');
+    }
+    // foam line
+    for (let x = 0; x < W; x += 8) {
+      const h = 4 + (Math.sin(x * 0.08 + waveT * 3) > 0 ? 4 : 0);
+      px(x, 238 - h + 4, 8, h, '#ffffff');
+    }
+    // sand
+    px(0, 242, W, H - 242, '#f3d29a');
+    px(0, 242, W, 4, '#fbe3b6');
+    px(0, GROUND + 14, W, H - GROUND - 14, '#e8bf7f');
+    for (let i = 0; i < 40; i++) {
+      const x = ((i * 97) % (W + 64)) - groundOffset * (1 + (i % 2));
+      const xx = ((x % (W + 64)) + W + 64) % (W + 64) - 32;
+      px(xx, 250 + (i * 37) % 44, 4, 4, i % 3 ? '#d9ad6a' : '#fff1d4');
+    }
+  }
+
+  function text(str, x, y, size, color, align = 'center', shadow = '#3b2a20') {
+    ctx.font = `${size}px ${FONT}`;
+    ctx.textAlign = align; ctx.textBaseline = 'middle';
+    if (shadow) { ctx.fillStyle = shadow; ctx.fillText(str, x + 3, y + 3); }
+    ctx.fillStyle = color; ctx.fillText(str, x, y);
+  }
+
+  function drawCrab() {
+    let spr;
+    if (state === 'over') spr = crabOuch;
+    else if (!crab.onGround) spr = crabJump;
+    else if (state === 'play') spr = Math.floor(walkT) % 2 ? crabWalkA : crabWalkB;
+    else spr = Math.floor(titleT * 3) % 2 ? crabWalkA : crabWalkB;
+    let y = crab.y;
+    if (state === 'title') y = GROUND - crab.h - Math.abs(Math.sin(titleT * 4)) * 10;
+    // shadow
+    const shrink = Math.min(1, (GROUND - crab.h - y) / 150);
+    px(crab.x + 10 + shrink * 12, GROUND - 2, crab.w - 20 - shrink * 24, 4, 'rgba(120,80,40,.35)');
+    draw(spr, crab.x, y);
+    // Claudie's bow, perched on the top-right of the head
+    const bowLift = spr === crabJump ? -2 : -3;
+    draw(bowSprite, crab.x + 10 * S, y + bowLift * S);
+  }
+
+  function render() {
+    drawBackground();
+    shells.forEach(s => {
+      px(s.x + 4, GROUND - 2, s.w - 8, 4, 'rgba(120,80,40,.3)');
+      draw(s.spr, s.x, GROUND - s.h);
+    });
+    particles.forEach(p => px(p.x, p.y, 4, 4, '#fff1d4'));
+    drawCrab();
+
+    // HUD
+    text(`SCORE ${String(score).padStart(5, '0')}`, W - 16, 22, 14, '#ffffff', 'right');
+    text(`BEST ${String(best).padStart(5, '0')}`, W - 16, 44, 10, '#fff4b0', 'right');
+
+    if (state === 'title') {
+      // showcase shells on the title screen
+      draw(shellSprites[0], 300, GROUND - shellSprites[0].height * S);
+      draw(shellSprites[1], 420, GROUND - shellSprites[1].height * S);
+      draw(shellSprites[2], 530, GROUND - shellSprites[2].height * S);
+      text("HI, I'M CLAUDIE!", W / 2, 105, 20, '#d97757');
+      if (Math.floor(titleT * 2) % 2 === 0) text('PRESS SPACE TO PLAY', W / 2, 145, 12, '#ffffff');
+    } else if (state === 'pause') {
+      text('PAUSED', W / 2, 110, 24, '#ffffff');
+      text('PRESS P TO KEEP GOING', W / 2, 150, 10, '#fff4b0');
+    } else if (state === 'over') {
+      text('OOPS! BONK!', W / 2, 95, 24, '#d97757');
+      text(`YOU SCORED ${score}`, W / 2, 135, 12, '#ffffff');
+      if (score >= best && score > 0) text('NEW BEST SCORE!', W / 2, 160, 10, '#fff4b0');
+      if (overT > 0.5 && Math.floor(overT * 2) % 2 === 0) text('PRESS SPACE TO TRY AGAIN', W / 2, 185, 10, '#ffffff');
+    }
+  }
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    update(dt); render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
