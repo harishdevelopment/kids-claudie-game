@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kids Game Arcade</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:"Chalkboard SE","Comic Sans MS","Trebuchet MS",system-ui,sans-serif;color:#3a2a6b;background:linear-gradient(160deg,#ffd9f0,#d9e6ff 55%,#e3ffe9) fixed;padding:24px 16px 48px}
+h1{text-align:center;margin:.2em 0 .1em;font-size:clamp(2rem,6vw,3.4rem);color:#fff;text-shadow:0 3px 0 #ff4f9a,0 6px 0 #7a3dd1,0 10px 16px rgba(0,0,0,.25)}
+.sub{text-align:center;margin:0 0 1.6em;font-size:1.1rem}
+.grid{max-width:1050px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+a.card{display:flex;flex-direction:column;text-decoration:none;color:inherit;background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 8px 20px rgba(90,40,140,.22);transition:transform .15s,box-shadow .15s}
+a.card:hover,a.card:focus-visible{transform:translateY(-5px) rotate(-.6deg);box-shadow:0 14px 28px rgba(90,40,140,.3);outline:none}
+.pic{height:130px;display:flex;align-items:center;justify-content:center;font-size:3.6rem}
+.txt{padding:14px 16px 18px}
+.txt h2{margin:0 0 .25em;font-size:1.3rem}
+.txt p{margin:0;font-size:.95rem;line-height:1.4}
+.tag{display:inline-block;margin-top:.7em;padding:.15em .7em;border-radius:1em;background:#efe6ff;font-size:.8rem;font-weight:700}
+footer{text-align:center;margin-top:2em;font-size:.9rem;opacity:.8}
+</style>
+</head>
+<body>
+<h1>🎮 Kids Game Arcade 🎮</h1>
+<p class="sub">Pick a game and play! Every game runs right in the browser.</p>
+<div class="grid">
+  <a class="card" href="roll-a-ball.html">
+    <div class="pic" style="background:linear-gradient(#9fdcff,#ffe3f5)">⚽🏝️</div>
+    <div class="txt"><h2>Roll a Ball! (3D)</h2><p>Roll a ball out of the floor, build 30 stairs, and climb to floating islands in the sky. Look down to see the world below!</p><span class="tag">3D • 8 themes</span></div>
+  </a>
+  <a class="card" href="roll-a-ball-2d.html">
+    <div class="pic" style="background:linear-gradient(#ffd6f1,#d7c3ff)">🍭🪜</div>
+    <div class="txt"><h2>Roll a Ball! (2D)</h2><p>The original side-view version: roll, build stairs, and go up through Candyland, Forest, Sunflowers and Veggies.</p><span class="tag">2D • original</span></div>
+  </a>
+  <a class="card" href="cake-maker.html">
+    <div class="pic" style="background:linear-gradient(#fff0fa,#ffd1e8)">🎂🕯️</div>
+    <div class="txt"><h2>Cake Maker!</h2><p>Ice a plain cake, add sprinkles and toppings, design your own candles, then light them and blow them out!</p><span class="tag">Decorate • Party</span></div>
+  </a>
+  <a class="card" href="claudie.html">
+    <div class="pic" style="background:linear-gradient(#bfeaff,#fff1b8)">🏖️🏃</div>
+    <div class="txt"><h2>Claudie's Beach Run</h2><p>Help Claudie run along the beach.</p><span class="tag">Runner</span></div>
+  </a>
+  <a class="card" href="phone-case-game.html">
+    <div class="pic" style="background:linear-gradient(#e8dcff,#ffd9f0)">📱🎨</div>
+    <div class="txt"><h2>Phone Case Studio</h2><p>Design your own phone case.</p><span class="tag">Design</span></div>
+  </a>
+</div>
+<footer>Made with Claude 💜</footer>
+</body>
+</html>

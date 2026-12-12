@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Cake Maker!</title>
+<style>
+:root{--ink:#4a2a63;--pink:#ff4f9a;--purple:#7a3dd1}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;font-family:"Chalkboard SE","Comic Sans MS","Trebuchet MS",system-ui,sans-serif;color:var(--ink);background:linear-gradient(#ffe3f3,#e6dcff) fixed}
+body{padding:10px;-webkit-user-select:none;user-select:none}
+h1{margin:.05em 0 .25em;text-align:center;font-size:2.3em;color:#fff;letter-spacing:.02em;text-shadow:0 3px 0 var(--pink),0 6px 0 var(--purple),0 9px 14px rgba(0,0,0,.25)}
+.app{max-width:1300px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:12px;align-items:start}
+@media(max-width:900px){.app{grid-template-columns:1fr}}
+.stage{position:relative;border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(90,40,140,.28);background:#fff}
+canvas#c{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+#tip{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:90%;padding:.4em 1em;background:#fffbe8;border:3px solid #ffb347;border-radius:1.2em;font-weight:700;text-align:center;box-shadow:0 3px 0 rgba(0,0,0,.15);pointer-events:none;transition:opacity .3s}
+#banner{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:clamp(28px,6vw,64px);font-weight:900;color:#fff;text-shadow:0 4px 0 var(--pink),0 8px 0 var(--purple),0 12px 18px rgba(0,0,0,.4);opacity:0;pointer-events:none}
+#banner.show{animation:pop 3.4s ease-out forwards}
+@keyframes pop{0%{opacity:0;transform:scale(.4)}10%{opacity:1;transform:scale(1.1)}18%{transform:scale(1)}85%{opacity:1}100%{opacity:0}}
+.panel{background:rgba(255,255,255,.88);border-radius:18px;padding:10px;box-shadow:0 6px 18px rgba(90,40,140,.2)}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.tab{border:0;border-radius:12px;padding:.45em .1em;font:inherit;font-weight:700;font-size:.82em;background:#efe6ff;color:var(--ink);cursor:pointer;line-height:1.15}
+.tab b{display:block;font-size:1.6em}
+.tab.on{background:linear-gradient(#ff8fc9,#ff4f9a);color:#fff;box-shadow:0 3px 0 #c42a73}
+.sec{margin:10px 0 4px}
+.sec h3{margin:0 0 5px;font-size:.95em}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.sw{width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.18);cursor:pointer;padding:0}
+.sw.on{box-shadow:0 0 0 4px var(--purple)}
+.btn{border:0;border-radius:12px;padding:.5em .8em;font:inherit;font-weight:700;background:#efe6ff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.btn.on{background:var(--purple);color:#fff}
+.btn.big{background:linear-gradient(#ffe066,#ffb347);color:#5a2d00;box-shadow:0 4px 0 #c77a1a;font-size:1.05em;padding:.6em 1em}
+.btn.go{background:linear-gradient(#8be28b,#3fbf6a);color:#fff;box-shadow:0 4px 0 #258a48}
+.btn:active{transform:translateY(2px)}
+.stamp{width:54px;height:54px;border-radius:12px;border:3px solid transparent;background:#fff;padding:0;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.stamp.on{border-color:var(--purple);background:#f4ecff}
+.bar{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.bar .btn{flex:1;min-width:84px;font-size:.9em}
+#preview{background:linear-gradient(#fff,#f3ebff);border-radius:14px;display:block;margin:0 auto}
+.hidden{display:none}
+.digit{width:34px;padding:.35em 0}
+</style>
+</head>
+<body>
+<h1>🎂 Cake Maker! 🎂</h1>
+<div class="app">
+  <div class="stage">
+    <canvas id="c"></canvas>
+    <div id="tip"></div>
+    <div id="banner"></div>
+  </div>
+  <div class="panel">
+    <div class="tabs" id="tabs"></div>
+    <div id="body"></div>
+    <div class="bar">
+      <button class="btn" id="undo">↩️ Undo</button>
+      <button class="btn" id="clear">🗑️ Start over</button>
+      <button class="btn" id="save">📸 Save</button>
+      <button class="btn" id="mute">🔊</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const TAU=Math.PI*2,W=1000,H=650,R=1.5;
+const CX=500,TY=300,RX=270,RY=78,SH=175;      // cake geometry
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pickOne=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------------- audio ---------------- */
+let AC=null,muted=false;
+function audioInit(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume()}
+function tone(f,d,type,vol,delay){
+  if(!AC||muted)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+(delay||0);
+  o.type=type||'triangle';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||.12,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.05);
+}
+const pop=()=>tone(500+Math.random()*300,.08,'sine',.07);
+const squish=()=>{tone(300,.12,'sine',.09);tone(450,.1,'sine',.06,.05)};
+const N={G4:392,A4:440,B4:494,C5:523,D5:587,E5:659,F5:698,G5:784};
+const SONG=[['G4',.75],['G4',.25],['A4',1],['G4',1],['C5',1],['B4',2],['G4',.75],['G4',.25],['A4',1],['G4',1],['D5',1],['C5',2],
+  ['G4',.75],['G4',.25],['G5',1],['E5',1],['C5',1],['B4',1],['A4',1],['F5',.75],['F5',.25],['E5',1],['C5',1],['D5',1],['C5',2]];
+function playSong(){audioInit();let t=0;SONG.forEach(([n,b])=>{tone(N[n],b*.42,'triangle',.14,t);tone(N[n]/2,b*.42,'sine',.05,t);t+=b*.45})}
+function fanfare(){audioInit();[523,659,784,1047,1319].forEach((f,i)=>tone(f,.3,'triangle',.12,i*.1))}
+
+/* ---------------- colours ---------------- */
+function hex2rgb(h){h=h.replace('#','');return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
+function shade(h,k){const [r,g,b]=hex2rgb(h);const f=v=>clamp(Math.round(k<0?v*(1+k):v+(255-v)*k),0,255);return`rgb(${f(r)},${f(g)},${f(b)})`}
+const ICING=['#ffffff','#ff9ccf','#ff4f9a','#e8443a','#ff9a3d','#ffe066','#7be07b','#9be8c8','#5ab0ff','#a77bff','#7b4a2e','#fff1d6'];
+const FLAVORS=[{n:'Vanilla',side:'#f3d28f',top:'#f9e4b3'},{n:'Chocolate',side:'#7b4a2e',top:'#92603f'},{n:'Strawberry',side:'#ff9fb4',top:'#ffc2d0'},{n:'Lemon',side:'#ffe36e',top:'#fff0a3'},{n:'Mint',side:'#9be8c8',top:'#bff3dd'},{n:'Blueberry',side:'#8fb4ff',top:'#b6cdff'}];
+const PLATES=['#ffffff','#ffd1e8','#cfe6ff','#d8ffd8','#ffe9a8'];
+const PASTELS=['#ffb3d1','#b3e0ff','#c8b3ff','#b3ffd9','#ffe0a3','#ffb3b3'];
+const CANDLE_COLS=['#ff5a8a','#ff9a3d','#ffd23f','#6ad06a','#5ab0ff','#a77bff','#ffffff','#ff4f4f'];
+
+/* ---------------- state ---------------- */
+let flavor=0,plate=0,color='#ff9ccf',brush='smooth',bsize=20,tool='none',stampType='strawberry',stampSize=40,removeMode=false,tab='cake';
+let stamps=[],candles=[],T=0;
+const cOpt={body:'#ff5a8a',stripe:'#ffffff',pattern:'stripes',size:1,flame:'orange',digit:'5'};
+const party={on:false,dim:0,blowing:false,done:false};
+let particles=[],smoke=[];
+
+const cv=$('c');cv.width=W*R;cv.height=H*R;const ctx=cv.getContext('2d');
+const paint=document.createElement('canvas');paint.width=W*R;paint.height=H*R;const pctx=paint.getContext('2d');pctx.setTransform(R,0,0,R,0,0);
+
+/* ---------------- cake paths ---------------- */
+function silhouette(c){c.beginPath();c.moveTo(CX-RX,TY);c.ellipse(CX,TY,RX,RY,0,Math.PI,TAU);c.lineTo(CX+RX,TY+SH);c.ellipse(CX,TY+SH,RX,RY,0,0,Math.PI);c.closePath()}
+function topPath(c){c.beginPath();c.ellipse(CX,TY,RX,RY,0,0,TAU)}
+function sidesPath(c){silhouette(c);c.moveTo(CX+RX,TY);c.ellipse(CX,TY,RX,RY,0,0,TAU)}
+const edgeY=x=>TY+RY*Math.sqrt(Math.max(0,1-Math.pow((x-CX)/RX,2)));
+function inCake(x,y){
+  if(Math.pow((x-CX)/RX,2)+Math.pow((y-TY)/RY,2)<=1)return true;
+  if(x>=CX-RX&&x<=CX+RX&&y>=TY&&y<=TY+SH)return true;
+  return Math.pow((x-CX)/RX,2)+Math.pow((y-TY-SH)/RY,2)<=1&&y>TY+SH;
+}
+const onTop=(x,y)=>Math.pow((x-CX)/(RX-26),2)+Math.pow((y-TY)/(RY-12),2)<=1;
+
+/* ---------------- history ---------------- */
+const hist=[];
+function snap(){
+  const c=document.createElement('canvas');c.width=paint.width;c.height=paint.height;c.getContext('2d').drawImage(paint,0,0);
+  hist.push({paint:c,stamps:JSON.parse(JSON.stringify(stamps)),candles:JSON.parse(JSON.stringify(candles)),flavor,plate});
+  if(hist.length>12)hist.shift();
+}
+function undo(){
+  const h=hist.pop();if(!h){tip('Nothing to undo yet!');return}
+  pctx.save();pctx.setTransform(1,0,0,1,0,0);pctx.clearRect(0,0,paint.width,paint.height);pctx.drawImage(h.paint,0,0);pctx.restore();
+  stamps=h.stamps;candles=h.candles;flavor=h.flavor;plate=h.plate;buildBody();
+}
+function clearAll(){snap();pctx.save();pctx.setTransform(1,0,0,1,0,0);pctx.clearRect(0,0,paint.width,paint.height);pctx.restore();stamps=[];candles=[];endParty()}
+
+/* ---------------- drawing the stamps (toppings) ---------------- */
+function star5(c,r,ri){c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?ri:r;c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}c.closePath()}
+const STAMPS={
+strawberry(c,s){const r=s/2;c.beginPath();c.moveTo(0,r);c.bezierCurveTo(-r*1.2,r*.3,-r*1,-r*.8,0,-r*.62);c.bezierCurveTo(r*1,-r*.8,r*1.2,r*.3,0,r);c.closePath();c.fillStyle='#ee3d52';c.fill();c.lineWidth=2;c.strokeStyle='#b02035';c.stroke();
+  c.fillStyle='#ffe58a';[[-.4,-.1],[.35,-.2],[0,.1],[-.22,.5],[.27,.38],[.02,-.38]].forEach(p=>{c.beginPath();c.ellipse(p[0]*r,p[1]*r,r*.07,r*.11,0,0,TAU);c.fill()});
+  c.fillStyle='#3fb05a';for(let i=0;i<5;i++){const a=-Math.PI/2+(i-2)*.7;c.beginPath();c.ellipse(Math.cos(a)*r*.3,-r*.6+Math.sin(a)*r*.12,r*.28,r*.1,a,0,TAU);c.fill()}},
+cherry(c,s){const r=s/2;c.strokeStyle='#5a8f2a';c.lineWidth=2.6;c.beginPath();c.moveTo(-r*.45,-r*.05);c.quadraticCurveTo(-r*.2,-r*.9,r*.1,-r*1);c.moveTo(r*.45,r*.05);c.quadraticCurveTo(r*.3,-r*.8,r*.1,-r*1);c.stroke();
+  [[-.45,.35],[.45,.42]].forEach(p=>{c.beginPath();c.arc(p[0]*r,p[1]*r,r*.5,0,TAU);c.fillStyle='#d6152f';c.fill();c.lineWidth=2;c.strokeStyle='#9a0f22';c.stroke();c.fillStyle='rgba(255,255,255,.5)';c.beginPath();c.ellipse(p[0]*r-r*.15,p[1]*r-r*.18,r*.1,r*.06,-.6,0,TAU);c.fill()});
+  c.fillStyle='#3fb05a';c.beginPath();c.ellipse(r*.35,-r*.9,r*.32,r*.12,-.4,0,TAU);c.fill()},
+blueberry(c,s){const r=s/2;c.beginPath();c.arc(0,0,r*.82,0,TAU);c.fillStyle='#4a5fd1';c.fill();c.lineWidth=2;c.strokeStyle='#2b3a9a';c.stroke();c.save();c.translate(0,-r*.1);star5(c,r*.28,r*.12);c.fillStyle='#2b3a9a';c.fill();c.restore();c.fillStyle='rgba(255,255,255,.45)';c.beginPath();c.ellipse(-r*.35,-r*.4,r*.16,r*.1,-.6,0,TAU);c.fill()},
+star(c,s){const r=s/2;star5(c,r,r*.5);c.fillStyle='#ffd23f';c.fill();c.lineWidth=2.4;c.lineJoin='round';c.strokeStyle='#e09a00';c.stroke();c.fillStyle='rgba(255,255,255,.5)';c.beginPath();c.ellipse(-r*.2,-r*.25,r*.12,r*.07,-.6,0,TAU);c.fill()},
+heart(c,s){const r=s/2;c.beginPath();c.moveTo(0,r*.85);c.bezierCurveTo(-r*1.3,r*.1,-r*.9,-r*.85,0,-r*.3);c.bezierCurveTo(r*.9,-r*.85,r*1.3,r*.1,0,r*.85);c.closePath();c.fillStyle='#ff5a98';c.fill();c.lineWidth=2.4;c.strokeStyle='#d02a6c';c.stroke();c.fillStyle='rgba(255,255,255,.5)';c.beginPath();c.ellipse(-r*.45,-r*.2,r*.14,r*.08,-.8,0,TAU);c.fill()},
+flower(c,s,col){const r=s/2;for(let i=0;i<6;i++){const a=i*TAU/6;c.beginPath();c.arc(Math.cos(a)*r*.52,Math.sin(a)*r*.52,r*.36,0,TAU);c.fillStyle=col||'#ffb3d1';c.fill();c.lineWidth=1.6;c.strokeStyle=shade(col||'#ffb3d1',-.25);c.stroke()}c.beginPath();c.arc(0,0,r*.3,0,TAU);c.fillStyle='#ffd23f';c.fill();c.strokeStyle='#e09a00';c.stroke()},
+macaron(c,s,col){const r=s/2;col=col||'#ffb3d1';c.fillStyle='#fff8f0';c.fillRect(-r*.9,-r*.14,r*1.8,r*.3);c.beginPath();c.ellipse(0,-r*.14,r*.95,r*.6,0,Math.PI,0);c.fillStyle=col;c.fill();c.lineWidth=2;c.strokeStyle=shade(col,-.25);c.stroke();c.beginPath();c.ellipse(0,r*.16,r*.95,r*.55,0,0,Math.PI);c.fillStyle=col;c.fill();c.stroke()},
+cookie(c,s){const r=s/2;c.beginPath();c.arc(0,0,r*.9,0,TAU);c.fillStyle='#4a2f27';c.fill();c.lineWidth=2;c.strokeStyle='#2c1a15';c.stroke();c.lineWidth=2.6;c.strokeStyle='#f6efe4';c.beginPath();c.arc(0,0,r*.58,0,TAU);c.stroke();c.fillStyle='#f6efe4';for(let i=0;i<8;i++){const a=i*TAU/8;c.beginPath();c.arc(Math.cos(a)*r*.75,Math.sin(a)*r*.75,r*.06,0,TAU);c.fill()}},
+lollipop(c,s,col){const r=s/2;col=col||'#ff7ac0';c.fillStyle='#fff';c.fillRect(-2.2,0,4.4,r*1.3);c.strokeStyle='#ddd';c.lineWidth=1;c.strokeRect(-2.2,0,4.4,r*1.3);c.beginPath();c.arc(0,-r*.2,r*.8,0,TAU);c.fillStyle=col;c.fill();c.lineWidth=2;c.strokeStyle=shade(col,-.3);c.stroke();c.strokeStyle='#fff';c.lineWidth=3;c.lineCap='round';c.beginPath();for(let a=0;a<=Math.PI*4;a+=.2){const rr=r*.7*a/(Math.PI*4);a?c.lineTo(Math.cos(a)*rr,-r*.2+Math.sin(a)*rr):c.moveTo(0,-r*.2)}c.stroke()}
+};
+const STAMP_NAMES=Object.keys(STAMPS);
+function drawStamp(c,st){
+  c.save();c.translate(st.x,st.y);c.fillStyle='rgba(0,0,0,.16)';c.beginPath();c.ellipse(2,st.s*.34,st.s*.42,st.s*.14,0,0,TAU);c.fill();
+  c.rotate(st.rot);STAMPS[st.type](c,st.s,st.col);c.restore();
+}
+
+/* ---------------- candles ---------------- */
+const tileCache={};
+function tilePattern(c,type,c1,c2){
+  const k=type+c1+c2;if(tileCache[k])return tileCache[k];
+  const t=document.createElement('canvas');t.width=t.height=24;const x=t.getContext('2d');x.fillStyle=c1;x.fillRect(0,0,24,24);x.fillStyle=c2;x.strokeStyle=c2;
+  if(type==='stripes'){x.fillRect(0,12,24,12)}
+  else if(type==='dots'){[[6,6],[18,18],[18,-6],[-6,18],[6,30],[30,6]].forEach(p=>{x.beginPath();x.arc(p[0],p[1],4,0,TAU);x.fill()})}
+  else if(type==='zigzag'){x.lineWidth=5;x.beginPath();for(let i=0;i<=24;i+=6){const y=i%12?6:18;i?x.lineTo(i,y):x.moveTo(0,y)}x.stroke()}
+  else if(type==='spiral'){x.lineWidth=8;for(let o=-24;o<=48;o+=24){x.beginPath();x.moveTo(o,24);x.lineTo(o+24,0);x.stroke()}}
+  return tileCache[k]=c.createPattern(t,'repeat');
+}
+function flame(c,t,type,seed,lean,size){
+  const fl=1+Math.sin(t*9+seed)*.08,sway=Math.sin(t*5+seed)*1.5+lean,s=(size||1);
+  c.save();c.scale(s,s);
+  const g=c.createRadialGradient(0,-13,0,0,-13,42);g.addColorStop(0,'rgba(255,214,120,.5)');g.addColorStop(1,'rgba(255,214,120,0)');c.fillStyle=g;c.beginPath();c.arc(0,-13,42,0,TAU);c.fill();
+  let o='#ff9a1f',i='#fff3a0';
+  if(type==='blue'){o='#4aa8ff';i='#e6f6ff'}else if(type==='pink'){o='#ff6fb5';i='#ffe0f0'}else if(type==='rainbow'){o=`hsl(${(t*140+seed*60)%360},95%,60%)`;i='#ffffff'}
+  c.beginPath();c.moveTo(0,0);c.bezierCurveTo(9*fl,-4,7*fl,-15,sway,-28*fl);c.bezierCurveTo(-7*fl,-15,-9*fl,-4,0,0);c.fillStyle=o;c.fill();
+  c.beginPath();c.moveTo(0,-1);c.bezierCurveTo(4,-4,3.5,-9,sway*.6,-15*fl);c.bezierCurveTo(-3.5,-9,-4,-4,0,-1);c.fillStyle=i;c.fill();
+  c.restore();
+}
+function candleTop(cd){const H_=[56,82,112][cd.size];return cd.pattern==='number'?-H_*1.25*.72:-H_}
+function drawCandle(c,cd,t,lit,sc,lean){
+  sc=sc||1;const Hh=[56,82,112][cd.size],Wd=[11,15,19][cd.size];
+  c.save();c.translate(cd.x,cd.y);c.scale(sc,sc);
+  c.fillStyle='rgba(0,0,0,.2)';c.beginPath();c.ellipse(0,2,Wd*1.1,Wd*.35,0,0,TAU);c.fill();
+  let topY;
+  if(cd.pattern==='number'){
+    const fs=Hh*1.25;c.font=`900 ${fs}px "Arial Black",Impact,sans-serif`;c.textAlign='center';c.textBaseline='alphabetic';c.lineJoin='round';
+    c.lineWidth=7;c.strokeStyle=shade(cd.stripe,-.2);c.strokeText(cd.digit,0,0);c.fillStyle=tilePattern(c,'stripes',cd.body,cd.stripe);c.fillText(cd.digit,0,0);
+    c.lineWidth=2;c.strokeStyle='rgba(0,0,0,.25)';c.strokeText(cd.digit,0,0);topY=-fs*.72;
+  }else{
+    const x=-Wd/2,y=-Hh,r=Wd*.4;c.beginPath();c.moveTo(x+r,y);c.arcTo(x+Wd,y,x+Wd,y+Hh,r);c.lineTo(x+Wd,0);c.lineTo(x,0);c.arcTo(x,y,x+Wd,y,r);c.closePath();
+    c.save();c.clip();c.fillStyle=tilePattern(c,cd.pattern,cd.body,cd.stripe);c.fillRect(x-2,y-2,Wd+4,Hh+4);
+    const g=c.createLinearGradient(x,0,x+Wd,0);g.addColorStop(0,'rgba(0,0,0,.2)');g.addColorStop(.35,'rgba(255,255,255,.25)');g.addColorStop(1,'rgba(0,0,0,.22)');c.fillStyle=g;c.fillRect(x,y,Wd,Hh);c.restore();
+    c.lineWidth=1.6;c.strokeStyle='rgba(0,0,0,.3)';c.stroke();topY=-Hh;
+  }
+  c.strokeStyle='#3a2a2a';c.lineWidth=2.2;c.lineCap='round';c.beginPath();c.moveTo(0,topY);c.lineTo(0,topY-8);c.stroke();
+  if(lit&&!cd.out){c.save();c.translate(0,topY-8);flame(c,t,cd.flame,cd.seed||0,lean||0,1);c.restore()}
+  c.restore();
+}
+
+/* ---------------- icing / painting ---------------- */
+function clipCake(){pctx.save();silhouette(pctx);pctx.clip()}
+function fillTop(col){snap();clipCake();topPath(pctx);pctx.fillStyle=col;pctx.fill();pctx.restore();squish()}
+function fillSides(col){snap();clipCake();sidesPath(pctx);pctx.fillStyle=col;pctx.fill('evenodd');pctx.restore();squish()}
+function fillAll(col){snap();clipCake();silhouette(pctx);pctx.fillStyle=col;pctx.fill();pctx.restore();squish()}
+function drips(col){
+  snap();clipCake();
+  pctx.fillStyle=col;pctx.strokeStyle=col;
+  pctx.lineWidth=24;pctx.lineCap='round';pctx.beginPath();pctx.ellipse(CX,TY+4,RX-4,RY,0,.04,Math.PI-.04);pctx.stroke();
+  let x=CX-RX+18;
+  while(x<CX+RX-10){
+    const w=rnd(20,30),len=rnd(16,82),ex=edgeY(x);
+    pctx.beginPath();pctx.moveTo(x-w/2,ex-6);pctx.lineTo(x-w/2,ex+len);pctx.arc(x,ex+len,w/2,Math.PI,0,true);pctx.lineTo(x+w/2,ex-6);pctx.closePath();pctx.fill();
+    pctx.fillStyle='rgba(255,255,255,.35)';pctx.beginPath();pctx.ellipse(x-w*.18,ex+len*.55,2.2,len*.38,0,0,TAU);pctx.fill();pctx.fillStyle=col;
+    x+=rnd(26,46);
+  }
+  pctx.restore();squish();
+}
+let stroke=null;
+function rosette(c,x,y,r,col){c.save();c.translate(x,y);star5(c,r,r*.62);c.fillStyle=col;c.fill();c.lineWidth=1.5;c.lineJoin='round';c.strokeStyle=shade(col,-.28);c.stroke();c.fillStyle='rgba(255,255,255,.4)';c.beginPath();c.ellipse(-r*.25,-r*.25,r*.2,r*.1,-.7,0,TAU);c.fill();c.restore()}
+function ball(c,x,y,r,col){c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=col;c.fill();c.lineWidth=1.5;c.strokeStyle=shade(col,-.28);c.stroke();c.fillStyle='rgba(255,255,255,.55)';c.beginPath();c.ellipse(x-r*.3,y-r*.35,r*.28,r*.16,-.7,0,TAU);c.fill()}
+function brushStart(p){snap();clipCake();stroke={last:p,dist:0,acc:0};brushAt(p,p)}
+function brushAt(a,b){
+  const d=Math.hypot(b.x-a.x,b.y-a.y);
+  if(brush==='smooth'||brush==='rainbow'){
+    const hue=(stroke.dist*.7)%360,col=brush==='rainbow'?`hsl(${hue},90%,62%)`:color,dark=brush==='rainbow'?`hsl(${hue},80%,42%)`:shade(color,-.22);
+    pctx.lineCap='round';pctx.lineJoin='round';
+    pctx.strokeStyle=dark;pctx.lineWidth=bsize;pctx.beginPath();pctx.moveTo(a.x+1.5,a.y+2.5);pctx.lineTo(b.x+1.5,b.y+2.5);pctx.stroke();
+    pctx.strokeStyle=col;pctx.beginPath();pctx.moveTo(a.x,a.y);pctx.lineTo(b.x,b.y);pctx.stroke();
+    pctx.strokeStyle='rgba(255,255,255,.28)';pctx.lineWidth=bsize*.25;pctx.beginPath();pctx.moveTo(a.x-bsize*.18,a.y-bsize*.2);pctx.lineTo(b.x-bsize*.18,b.y-bsize*.2);pctx.stroke();
+    stroke.dist+=d;
+  }else{
+    const sp=Math.max(6,bsize*(brush==='stars'?.8:.75));stroke.acc+=d;
+    if(d===0&&stroke.dist===0){place(b)}
+    while(stroke.acc>=sp){stroke.acc-=sp;const k=1-stroke.acc/Math.max(d,.001);place({x:a.x+(b.x-a.x)*clamp(k,0,1),y:a.y+(b.y-a.y)*clamp(k,0,1)})}
+    stroke.dist+=d;
+  }
+  function place(q){if(brush==='stars')rosette(pctx,q.x,q.y,bsize*.62,color);else ball(pctx,q.x,q.y,bsize*.5,color)}
+}
+function brushEnd(){if(stroke){pctx.restore();stroke=null}}
+function sprinkle(p){
+  for(let i=0;i<5;i++){
+    const a=Math.random()*TAU,r=Math.random()*bsize*1.6,x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;
+    if(!inCake(x,y))continue;
+    pctx.save();pctx.translate(x,y);pctx.rotate(Math.random()*TAU);pctx.fillStyle=pickOne(['#ff4f9a','#ffe066','#5ab0ff','#7be07b','#ffffff','#a77bff','#ff9a3d']);
+    pctx.beginPath();if(pctx.roundRect)pctx.roundRect(-5,-1.8,10,3.6,1.8);else pctx.rect(-5,-1.8,10,3.6);pctx.fill();pctx.restore();
+  }
+}
+
+/* ---------------- rendering ---------------- */
+function drawBackground(c){
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#fff0fa');g.addColorStop(.72,'#e8f0ff');g.addColorStop(.72,'#c28a5a');g.addColorStop(1,'#a8703f');c.fillStyle=g;c.fillRect(0,0,W,H);
+  c.fillStyle='rgba(255,255,255,.55)';for(let y=20;y<400;y+=60)for(let x=(y/60%2)*30;x<W;x+=60){c.beginPath();c.arc(x+20,y+20,6,0,TAU);c.fill()}
+  // table
+  c.fillStyle='#ffd1e8';c.fillRect(0,H*.72-6,W,10);
+  c.strokeStyle='rgba(120,70,30,.25)';c.lineWidth=2;for(let i=0;i<7;i++){c.beginPath();c.moveTo(0,H*.72+20+i*28);c.lineTo(W,H*.72+14+i*28);c.stroke()}
+  // bunting
+  const cols=['#ff4f9a','#ffe066','#5ab0ff','#7be07b','#a77bff','#ff9a3d'];
+  c.strokeStyle='#8a6a9a';c.lineWidth=3;c.beginPath();c.moveTo(0,40);c.quadraticCurveTo(W/2,110,W,40);c.stroke();
+  for(let i=0;i<=16;i++){const t=i/16,x=t*W,y=40+2*t*(1-t)*70*1.0*1;c.fillStyle=cols[i%6];c.beginPath();c.moveTo(x-22,y);c.lineTo(x+22,y+3);c.lineTo(x,y+46);c.closePath();c.fill()}
+  // balloons
+  [[70,260,'#ff7ac0'],[130,300,'#5ab0ff'],[930,270,'#ffd23f'],[870,310,'#7be07b']].forEach(b=>{c.strokeStyle='#999';c.lineWidth=1.5;c.beginPath();c.moveTo(b[0],b[1]+42);c.quadraticCurveTo(b[0]+10,b[1]+110,b[0]-4,H*.72);c.stroke();
+    c.beginPath();c.ellipse(b[0],b[1],34,42,0,0,TAU);c.fillStyle=b[2];c.fill();c.fillStyle='rgba(255,255,255,.45)';c.beginPath();c.ellipse(b[0]-11,b[1]-15,8,13,-.5,0,TAU);c.fill();c.fillStyle=b[2];c.beginPath();c.moveTo(b[0],b[1]+42);c.lineTo(b[0]-5,b[1]+50);c.lineTo(b[0]+5,b[1]+50);c.fill()});
+}
+function drawPlate(c){
+  const py=TY+SH+14;
+  c.fillStyle='rgba(0,0,0,.2)';c.beginPath();c.ellipse(CX,py+22,380,96,0,0,TAU);c.fill();
+  c.fillStyle=shadeHex(PLATES[plate],-.12);c.beginPath();c.ellipse(CX,py+12,360,100,0,0,TAU);c.fill();
+  c.fillStyle=PLATES[plate];c.beginPath();c.ellipse(CX,py,360,100,0,0,TAU);c.fill();
+  c.lineWidth=3;c.strokeStyle='rgba(0,0,0,.12)';c.beginPath();c.ellipse(CX,py,320,80,0,0,TAU);c.stroke();
+}
+const shadeHex=(h,k)=>{const m=shade(h,k);return m};
+function drawCake(c){
+  const f=FLAVORS[flavor];
+  silhouette(c);c.fillStyle=f.side;c.fill();
+  topPath(c);c.fillStyle=f.top;c.fill();
+  // sponge crumbs on the sides
+  c.save();silhouette(c);c.clip();c.fillStyle='rgba(0,0,0,.07)';const r=mulberry(3);for(let i=0;i<70;i++){c.beginPath();c.arc(CX-RX+r()*RX*2,TY+10+r()*(SH+RY),2+r()*3,0,TAU);c.fill()}c.restore();
+  c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(paint,0,0);c.restore();
+  // shading
+  c.save();sidesPath(c);c.clip('evenodd');const g=c.createLinearGradient(CX-RX,0,CX+RX,0);g.addColorStop(0,'rgba(0,0,0,.28)');g.addColorStop(.22,'rgba(255,255,255,.14)');g.addColorStop(.5,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(0,0,0,.3)');c.fillStyle=g;c.fillRect(CX-RX,TY,RX*2,SH+RY+4);
+  const g2=c.createLinearGradient(0,TY+SH-30,0,TY+SH+RY);g2.addColorStop(0,'rgba(0,0,0,0)');g2.addColorStop(1,'rgba(0,0,0,.18)');c.fillStyle=g2;c.fillRect(CX-RX,TY+SH-30,RX*2,RY+40);c.restore();
+  c.save();topPath(c);c.clip();const g3=c.createRadialGradient(CX-60,TY-20,10,CX,TY,RX);g3.addColorStop(0,'rgba(255,255,255,.28)');g3.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g3;c.fillRect(CX-RX,TY-RY,RX*2,RY*2);c.restore();
+  c.lineWidth=2.5;c.strokeStyle='rgba(255,255,255,.4)';topPath(c);c.stroke();
+}
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+function frame(now){
+  const dt=Math.min(.05,(now-lastNow)/1000);lastNow=now;T+=dt;
+  ctx.setTransform(R,0,0,R,0,0);
+  drawBackground(ctx);drawPlate(ctx);drawCake(ctx);
+  [...stamps].sort((a,b)=>a.y-b.y).forEach(s=>drawStamp(ctx,s));
+  // party: dim the room, candles glow
+  const lit=party.on&&candles.some(c=>!c.out);
+  party.dim+=((lit?.42:0)-party.dim)*Math.min(1,dt*3);
+  if(party.dim>.01){ctx.fillStyle=`rgba(25,10,55,${party.dim})`;ctx.fillRect(0,0,W,H)}
+  // candles: pending blows
+  candles.forEach(cd=>{if(cd.outAt&&!cd.out&&T>=cd.outAt){cd.out=true;for(let k=0;k<6;k++)smoke.push({x:cd.x,y:cd.y+candleTop(cd)-8,vx:rnd(-6,6),vy:rnd(-30,-14),life:1.4,max:1.4,r:rnd(4,8)});tone(180+Math.random()*60,.15,'sine',.05)}});
+  const lean=party.blowing?9:0;
+  [...candles].sort((a,b)=>a.y-b.y).forEach(cd=>drawCandle(ctx,cd,T,party.on,1,party.blowing&&!cd.out?lean:0));
+  // smoke
+  smoke=smoke.filter(s=>s.life>0);smoke.forEach(s=>{s.life-=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.r+=dt*8;ctx.fillStyle=`rgba(210,210,220,${.5*s.life/s.max})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,TAU);ctx.fill()});
+  // confetti
+  particles=particles.filter(p=>p.y<H+30);particles.forEach(p=>{p.vy+=260*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=p.vr*dt;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.col;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore()});
+  if(partyRain>0){partyRain-=dt;if(Math.random()<.5)confetti(1,rnd(0,W),-10,0)}
+  requestAnimationFrame(frame);
+}
+let lastNow=performance.now(),partyRain=0;
+function confetti(n,x,y,burst){for(let i=0;i<n;i++)particles.push({x:x+rnd(-20,20),y,vx:rnd(-1,1)*(burst||40),vy:rnd(-1,.2)*(burst?420:40),rot:rnd(0,TAU),vr:rnd(-8,8),w:rnd(6,12),h:rnd(4,8),col:pickOne(['#ff4f9a','#ffe066','#5ab0ff','#7be07b','#a77bff','#ff9a3d','#fff'])})}
+
+/* ---------------- party ---------------- */
+function startParty(){
+  if(!candles.length){tip('Add some candles to your cake first! 🕯️');return false}
+  candles.forEach(c=>{c.out=false;c.outAt=0;c.seed=Math.random()*10});party.on=true;party.blowing=false;party.done=false;return true;
+}
+function endParty(){party.on=false;party.blowing=false;candles.forEach(c=>{c.out=false;c.outAt=0});}
+function blowAll(){
+  if(!party.on||party.done)return;
+  party.blowing=true;let i=0;const alive=candles.filter(c=>!c.out);if(!alive.length)return;
+  alive.forEach(c=>{c.outAt=T+.35+(i++)*.12});
+  setTimeout(()=>{party.blowing=false;checkAllOut()},350+alive.length*120+250);
+}
+function checkAllOut(){
+  if(party.on&&!party.done&&candles.length&&candles.every(c=>c.out)){party.done=true;celebrate()}
+}
+function celebrate(){fanfare();confetti(160,W/2,H*.35,1);partyRain=5;const b=$('banner');b.textContent='🎉 Happy Birthday! 🎉';b.classList.remove('show');void b.offsetWidth;b.classList.add('show');tip('Hooray! Make a wish! ⭐')}
+
+/* ---------------- UI ---------------- */
+function tip(t){const e=$('tip');e.textContent=t;e.style.opacity=1;clearTimeout(tip.t);tip.t=setTimeout(()=>{e.style.opacity=0},4200)}
+const TIPS={cake:'Pick a cake flavour and a plate! 🍰',icing:'Pick a colour and drag on the cake to ice it! 🎨',top:'Tap the cake to add toppings, or drag for sprinkles! ✨',candle:'Design a candle, then tap the top of the cake to put it on! 🕯️',party:'Light the candles, sing, then blow them out! 🎉'};
+function el(tag,cls,html,parent){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;if(parent)parent.appendChild(e);return e}
+function sec(parent,title){const s=el('div','sec',null,parent);el('h3','',title,s);return el('div','row',null,s)}
+function swatches(parent,list,cur,onPick,mapStyle){
+  list.forEach((v,i)=>{const b=el('button','sw'+(cur(v,i)?' on':''),'',parent);b.style.background=mapStyle?mapStyle(v,i):v;b.onclick=()=>{onPick(v,i);[...parent.children].forEach((x,j)=>x.classList.toggle('on',cur(list[j],j)))}});
+}
+function btns(parent,items,cur,onPick){
+  items.forEach(it=>{const b=el('button','btn'+(cur(it.v)?' on':''),it.t,parent);b.onclick=()=>{onPick(it.v);[...parent.children].forEach((x,j)=>x.classList.toggle('on',cur(items[j].v)))}});
+}
+const TABS=[['cake','🍰','Cake'],['icing','🎨','Icing'],['top','✨','Toppings'],['candle','🕯️','Candles'],['party','🎉','Party']];
+function buildTabs(){const t=$('tabs');t.innerHTML='';TABS.forEach(([id,ic,nm])=>{const b=el('button','tab'+(tab===id?' on':''),`<b>${ic}</b>${nm}`,t);b.onclick=()=>setTab(id)})}
+function setTab(id){
+  if(tab==='party'&&id!=='party')endParty();
+  tab=id;removeMode=false;
+  tool={cake:'none',icing:'brush',top:'stamp',candle:'candle',party:'party'}[id];
+  buildTabs();buildBody();tip(TIPS[id]);
+}
+function iconCanvas(type){const c=document.createElement('canvas');c.width=c.height=54;const x=c.getContext('2d');x.translate(27,28);STAMPS[type](x,30,'#ffb3d1');return c}
+function buildBody(){
+  const b=$('body');b.innerHTML='';
+  if(tab==='cake'){
+    swatches(sec(b,'Cake flavour'),FLAVORS,(v,i)=>i===flavor,(v,i)=>{snap();flavor=i},(v)=>v.side);
+    swatches(sec(b,'Plate'),PLATES,(v,i)=>i===plate,(v,i)=>{snap();plate=i});
+    el('p','',"This is a plain cake. Go to <b>🎨 Icing</b> to frost it, then add <b>✨ Toppings</b> and <b>🕯️ Candles</b>!",b).style.fontSize='.9em';
+    const go=el('button','btn big','Start icing →',b);go.onclick=()=>setTab('icing');
+  }
+  if(tab==='icing'){
+    swatches(sec(b,'Icing colour'),ICING,(v)=>v===color,(v)=>{color=v;if(brush==='rainbow')brush='smooth';buildBody()});
+    btns(sec(b,'Brush'),[{t:'〰️ Smooth',v:'smooth'},{t:'⭐ Stars',v:'stars'},{t:'⚪ Dots',v:'dots'},{t:'🌈 Rainbow',v:'rainbow'}],v=>v===brush,v=>{brush=v;tool='brush'});
+    btns(sec(b,'Brush size'),[{t:'Small',v:10},{t:'Medium',v:20},{t:'Big',v:34}],v=>v===bsize,v=>{bsize=v});
+    const f=sec(b,'Cover the cake');
+    [['Top','top'],['Sides','sides'],['All over','all']].forEach(([t,k])=>{const x=el('button','btn','🪣 '+t,f);x.onclick=()=>{audioInit();({top:fillTop,sides:fillSides,all:fillAll})[k](color)}});
+    const d=el('button','btn','💧 Drips',f);d.onclick=()=>{audioInit();drips(color)};
+  }
+  if(tab==='top'){
+    const r=sec(b,'Sprinkles');const sp=el('button','btn'+(tool==='sprinkle'?' on':''),'✨ Sprinkles (drag!)',r);sp.onclick=()=>{tool='sprinkle';removeMode=false;buildBody()};
+    const g=sec(b,'Toppings (tap the cake)');
+    STAMP_NAMES.forEach(n=>{const s=el('button','stamp'+(tool==='stamp'&&stampType===n&&!removeMode?' on':''),'',g);s.appendChild(iconCanvas(n));s.onclick=()=>{stampType=n;tool='stamp';removeMode=false;buildBody()}});
+    btns(sec(b,'Topping size'),[{t:'Small',v:28},{t:'Medium',v:40},{t:'Big',v:58}],v=>v===stampSize,v=>{stampSize=v});
+    btns(sec(b,'Brush size for sprinkles'),[{t:'Small',v:10},{t:'Medium',v:20},{t:'Big',v:34}],v=>v===bsize,v=>{bsize=v});
+    const rm=el('button','btn'+(removeMode?' on':''),'🧽 Remove toppings (tap one)',b);rm.style.marginTop='8px';rm.onclick=()=>{removeMode=!removeMode;if(removeMode)tool='stamp';buildBody()};
+  }
+  if(tab==='candle'){
+    const pv=el('canvas','',null,b);pv.id='preview';pv.width=240;pv.height=230;pv.style.width='100%';pv.style.maxWidth='240px';
+    swatches(sec(b,'Candle colour'),CANDLE_COLS,v=>v===cOpt.body,v=>{cOpt.body=v});
+    swatches(sec(b,'Pattern colour'),CANDLE_COLS,v=>v===cOpt.stripe,v=>{cOpt.stripe=v});
+    btns(sec(b,'Pattern'),[{t:'Stripes',v:'stripes'},{t:'Dots',v:'dots'},{t:'Zigzag',v:'zigzag'},{t:'Twist',v:'spiral'},{t:'Plain',v:'solid'},{t:'🔢 Number',v:'number'}],v=>v===cOpt.pattern,v=>{cOpt.pattern=v;buildBody()});
+    if(cOpt.pattern==='number'){const d=sec(b,'Which number?');'0123456789'.split('').forEach(n=>{const x=el('button','btn digit'+(cOpt.digit===n?' on':''),n,d);x.onclick=()=>{cOpt.digit=n;[...d.children].forEach(y=>y.classList.toggle('on',y===x))}})}
+    btns(sec(b,'Size'),[{t:'Small',v:0},{t:'Medium',v:1},{t:'Tall',v:2}],v=>v===cOpt.size,v=>{cOpt.size=v});
+    btns(sec(b,'Flame'),[{t:'🔥 Orange',v:'orange'},{t:'💙 Blue',v:'blue'},{t:'💖 Pink',v:'pink'},{t:'🌈 Rainbow',v:'rainbow'}],v=>v===cOpt.flame,v=>{cOpt.flame=v});
+    const rm=el('button','btn'+(removeMode?' on':''),'🧽 Remove a candle (tap it)',b);rm.style.marginTop='8px';rm.onclick=()=>{removeMode=!removeMode;buildBody()};
+    el('p','',`Tap the <b>top of the cake</b> to place a candle. You have <b>${candles.length}</b>.`,b).style.fontSize='.9em';
+  }
+  if(tab==='party'){
+    el('p','',"When your cake is ready: light the candles, sing, then blow them out! You can also tap a flame to blow it out.",b).style.fontSize='.9em';
+    const l=el('button','btn big','🕯️ Light the candles!',b);l.onclick=()=>{audioInit();if(startParty()){playSong();tip('Sing along! 🎵 Then blow them out!')}};
+    const s=el('button','btn','🎵 Sing the song',b);s.style.margin='8px 6px 0 0';s.onclick=()=>playSong();
+    const w=el('button','btn go','💨 Blow!',b);w.style.marginTop='8px';w.onclick=()=>{audioInit();if(!party.on){if(!startParty())return}blowAll()};
+  }
+}
+/* candle preview */
+setInterval(()=>{const pv=$('preview');if(!pv)return;const c=pv.getContext('2d');c.clearRect(0,0,pv.width,pv.height);c.save();c.translate(0,0);
+  drawCandle(c,{x:120,y:200,...cOpt,seed:1},T,true,1.0,0);c.restore()},60);
+
+/* ---------------- pointer input ---------------- */
+let down=false,lastP=null;
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+cv.addEventListener('pointerdown',e=>{
+  audioInit();const p=pos(e);cv.setPointerCapture(e.pointerId);down=true;lastP=p;
+  if(tab==='party'){// tap a flame to blow it out
+    if(party.on)candles.forEach(cd=>{const fy=cd.y+candleTop(cd)-20;if(!cd.out&&!cd.outAt&&Math.hypot(p.x-cd.x,p.y-fy)<32){cd.outAt=T+.1;setTimeout(checkAllOut,900)}});return}
+  if(tool==='brush'){if(inCake(p.x,p.y))brushStart(p);else down=false}
+  else if(tool==='sprinkle'){snap();sprinkle(p);pop()}
+  else if(tool==='stamp'){
+    if(removeMode){let bi=-1,bd=1e9;stamps.forEach((s,i)=>{const d=Math.hypot(s.x-p.x,s.y-p.y);if(d<bd&&d<s.s*.8){bd=d;bi=i}});if(bi>=0){snap();stamps.splice(bi,1);pop()}}
+    else if(inCake(p.x,p.y)){snap();stamps.push({type:stampType,x:p.x,y:p.y,s:stampSize,rot:rnd(-.4,.4),col:pickOne(PASTELS)});squish()}
+  }else if(tool==='candle'){
+    if(removeMode){let bi=-1,bd=1e9;candles.forEach((c,i)=>{const top=candleTop(c);const d=Math.abs(p.x-c.x)<22&&p.y<c.y+8&&p.y>c.y+top-30?Math.abs(p.y-c.y):1e9;if(d<bd){bd=d;bi=i}});if(bi>=0){snap();candles.splice(bi,1);buildBody();pop()}}
+    else if(onTop(p.x,p.y)){if(candles.length>=24){tip('That is a lot of candles! 🔥');return}snap();candles.push({x:p.x,y:p.y,...cOpt,out:false,seed:Math.random()*10});buildBody();squish()}
+    else tip('Tap the top of the cake to place a candle 🎂');
+  }
+});
+cv.addEventListener('pointermove',e=>{
+  if(!down)return;const p=pos(e);
+  if(tool==='brush'&&stroke){brushAt(lastP,p)}
+  else if(tool==='sprinkle'){if(Math.hypot(p.x-lastP.x,p.y-lastP.y)>8){sprinkle(p);if(Math.random()<.3)pop()}else return}
+  lastP=p;
+});
+const up=()=>{down=false;brushEnd()};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+
+$('undo').onclick=undo;
+$('clear').onclick=()=>{clearAll();buildBody();tip('Fresh plain cake! 🍰')};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
+$('save').onclick=()=>{
+  const was=party.dim;requestAnimationFrame(()=>cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-cake.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);tip('Saved your cake picture! 📸')}))
+};
+
+buildTabs();buildBody();tip(TIPS.cake);
+window.CK={get stamps(){return stamps},get candles(){return candles},get party(){return party},setTab,fillAll,fillTop,drips,blowAll,startParty,cOpt,set color(c){color=c}};
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
