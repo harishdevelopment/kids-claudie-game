@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Phone Case Studio</title>
+<style>
+:root{--ink:#2b2b3a;--pink:#ff4d8d;--purple:#7b5cff;--shadow:0 3px 0 rgba(80,60,140,.18)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{font-family:'Trebuchet MS','Avenir Next',system-ui,sans-serif;color:var(--ink);
+  background:linear-gradient(135deg,#ffe6f2 0%,#e8e4ff 50%,#dff3ff 100%);background-attachment:fixed;
+  -webkit-user-select:none;user-select:none}
+button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
+input{font:inherit;-webkit-user-select:text;user-select:text}
+.app{max-width:1180px;margin:0 auto;padding:12px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;margin-bottom:10px}
+h1{margin:0;font-size:clamp(20px,3.4vw,30px)}
+h1 span{color:var(--pink)}
+.tabs{display:flex;gap:4px;background:#fff;padding:5px;border-radius:999px;box-shadow:0 3px 10px rgba(80,60,140,.12)}
+.tab{padding:9px 18px;border-radius:999px;font-weight:800;font-size:15px}
+.tab.on{background:var(--pink);color:#fff}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.btn{background:#fff;border-radius:14px;padding:9px 13px;font-weight:800;box-shadow:var(--shadow);font-size:14px}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(80,60,140,.18)}
+.btn.go{background:linear-gradient(#ffcf40,#ff9f1c);color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.2)}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.order{background:#fff;border-radius:20px;padding:10px 14px;margin-bottom:12px;box-shadow:0 4px 14px rgba(80,60,140,.1);
+  display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.cust{display:flex;align-items:center;gap:10px}
+.av{font-size:34px;background:#fff1f7;border-radius:50%;width:52px;height:52px;display:grid;place-items:center}
+.say{font-size:15px;line-height:1.5}
+.pill{display:inline-block;padding:1px 9px;border-radius:999px;background:#f1ecff;font-weight:800}
+.pill.ok{background:#d6f8de;color:#18803a}
+.mis{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:240px}
+.m{font-size:12.5px;font-weight:700;background:#f4f1ff;border-radius:999px;padding:4px 10px}
+.m.ok{background:#d6f8de;color:#18803a}
+.bar{flex-basis:100%;height:8px;background:#efeafc;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff4d8d,#ffb13b,#4ddb73);border-radius:99px;transition:width .4s}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:14px;align-items:start}
+@media(max-width:880px){.main{grid-template-columns:1fr}}
+.stagecard{background:radial-gradient(circle at 50% 38%,#fff 0%,#f6f0ff 65%,#ece6ff 100%);border-radius:26px;
+  box-shadow:0 6px 20px rgba(80,60,140,.15);padding:10px}
+#stage{display:block;width:100%;height:auto;max-height:70vh;margin:0 auto;touch-action:none;cursor:crosshair}
+.selbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;min-height:50px;padding-top:6px;font-size:14px;font-weight:700;color:#6b5fa0}
+.selbar button{background:#fff;border-radius:12px;padding:8px 11px;box-shadow:var(--shadow);font-size:16px}
+.selbar button.del{background:#ffe3e8}
+.panel{background:#fff;border-radius:26px;padding:12px;box-shadow:0 6px 20px rgba(80,60,140,.15)}
+.tools{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:10px}
+.tool{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;border-radius:14px;background:#f5f2ff;font-size:11px;font-weight:800}
+.tool b{font-size:22px;font-weight:400;line-height:1.1}
+.tool.on{background:var(--purple);color:#fff}
+h3{margin:12px 0 6px;font-size:14px;color:#6b5fa0}
+.hint{font-size:13px;color:#7d74a8;margin:8px 0 0;line-height:1.4}
+.chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;font-weight:700;margin-bottom:2px}
+.chip{padding:6px 12px;border-radius:999px;background:#f1ecff;font-weight:800;font-size:13px}
+.chip.on{background:var(--pink);color:#fff}
+.grid{display:grid;gap:7px}
+.sws{grid-template-columns:repeat(6,1fr)}
+.pats{grid-template-columns:repeat(5,1fr)}
+.stks{grid-template-columns:repeat(6,1fr)}
+.sw{aspect-ratio:1;border-radius:50%;border:3px solid rgba(0,0,0,.08);width:100%}
+.sw.big{border-radius:14px}
+.sw.on{border-color:var(--purple);box-shadow:0 0 0 3px #d9d0ff}
+.row{display:flex;flex-wrap:wrap;gap:7px}
+.row .sw{width:34px}
+.pat{aspect-ratio:1;border-radius:12px;overflow:hidden;border:3px solid rgba(0,0,0,.08);padding:0;background:#fff}
+.pat svg{display:block;width:100%;height:100%}
+.pat.on{border-color:var(--purple);box-shadow:0 0 0 3px #d9d0ff}
+.stk{font-size:28px;aspect-ratio:1;border-radius:12px;background:#f7f4ff;line-height:1}
+.stk.on{background:#ffe0ee;box-shadow:0 0 0 3px var(--pink)}
+.cats{display:flex;gap:5px;margin-bottom:8px}
+.cat{flex:1;padding:6px 2px;border-radius:12px;background:#f1ecff;font-weight:800;font-size:12px}
+.cat.on{background:var(--purple);color:#fff}
+.opt{padding:8px 12px;border-radius:14px;background:#f5f2ff;font-weight:800;font-size:13px;display:flex;align-items:center;gap:6px}
+.opt.on{background:var(--purple);color:#fff}
+.opt svg{width:26px;height:26px}
+input[type=range]{width:100%;accent-color:var(--pink)}
+input[type=text]{width:100%;padding:11px 14px;border-radius:14px;border:3px solid #e4dcff;font-size:18px;font-weight:800;outline:none}
+input[type=text]:focus{border-color:var(--purple)}
+.dot{background:var(--ink);border-radius:50%;display:block}
+.tw{transform-box:fill-box;transform-origin:center;animation:tw 1.7s ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:.25;transform:scale(.6)}50%{opacity:1;transform:scale(1.25)}}
+.toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-90px);background:#2b2b3a;color:#fff;padding:10px 18px;
+  border-radius:999px;font-weight:800;z-index:70;transition:transform .3s;max-width:92vw;text-align:center}
+.toast.show{transform:translate(-50%,0)}
+.modal{position:fixed;inset:0;background:rgba(40,20,80,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:10px}
+.modal.show{display:flex}
+.sheet{background:#fff;border-radius:28px;max-width:780px;width:100%;max-height:96vh;overflow:auto;padding:16px;text-align:center}
+.sheet svg{width:100%;height:auto;max-height:50vh;border-radius:18px}
+.stars{font-size:38px;letter-spacing:4px;margin:6px 0 0}
+.sheet p{margin:4px 0 10px;font-size:17px;font-weight:700}
+.sheet .row{justify-content:center}
+.cf{position:fixed;top:-20px;width:10px;height:14px;z-index:80;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(112vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>📱 Phone Case <span>Studio</span> 🎧</h1>
+    <div class="tabs" id="scenetabs"></div>
+    <div class="actions">
+      <button class="btn" id="undoBtn">↩️ Undo</button>
+      <button class="btn" id="clearBtn">🧹 Clear</button>
+      <button class="btn" id="surpriseBtn">🎲 Surprise me</button>
+      <button class="btn" id="soundBtn" title="Sound on/off">🔊</button>
+      <button class="btn go" id="finishBtn">⭐ I'm done!</button>
+    </div>
+  </header>
+  <section class="order" id="order"></section>
+  <main class="main">
+    <section class="stagecard">
+      <svg id="stage" viewBox="0 0 600 760" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="selbar" id="selbar"></div>
+    </section>
+    <aside class="panel">
+      <div class="tools" id="tools"></div>
+      <div id="panelbody"></div>
+    </aside>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<script>
+(()=>{
+'use strict';
+const EMOJI_FONT="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
+const TEXT_FONT="'Chalkboard SE','Marker Felt','Comic Sans MS','Arial Rounded MT Bold',sans-serif";
+const $=s=>document.querySelector(s);
+const svg=$('#stage'),panel=$('#panelbody'),selbar=$('#selbar'),orderEl=$('#order'),toolsEl=$('#tools');
+const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+/* ---------- shapes ---------- */
+const rr=(x,y,w,h,r)=>`M${x+r} ${y}H${x+w-r}A${r} ${r} 0 0 1 ${x+w} ${y+r}V${y+h-r}A${r} ${r} 0 0 1 ${x+w-r} ${y+h}H${x+r}A${r} ${r} 0 0 1 ${x} ${y+h-r}V${y+r}A${r} ${r} 0 0 1 ${x+r} ${y}Z`;
+const ell=(cx,cy,rx,ry)=>`M${cx-rx} ${cy}A${rx} ${ry} 0 1 1 ${cx+rx} ${cy}A${rx} ${ry} 0 1 1 ${cx-rx} ${cy}Z`;
+const CAM=rr(190,110,100,104,28);
+const PHONE=rr(170,90,260,560,52)+CAM;
+const SCENES={
+  phone:{name:'Phone case',icon:'📱',parts:{case:{label:'Phone case',shapes:[PHONE],rule:'evenodd'}}},
+  pods:{name:'Earpods',icon:'🎧',parts:{
+    case:{label:'Charging case',shapes:[rr(120,440,360,210,80)]},
+    buds:{label:'Earbuds',shapes:[ell(200,225,62,68),rr(180,250,40,150,20),ell(400,225,62,68),rr(380,250,40,150,20)]}}}
+};
+const BASES=[...['#ffffff','#ff6fa5','#f9c5d1','#ff8a3d','#ffd23f','#5fd068','#c9f2c7','#35c4d6','#bfe9ff','#4f8bff','#9b6bff','#2b2b3a'].map(c=>({id:c})),
+  {id:'sunset',stops:['#ffb347','#ff5f8f','#8e5bff']},{id:'ocean',stops:['#5ee7df','#4f8bff']},
+  {id:'bubblegum',stops:['#ff9ad5','#9ad8ff']},{id:'rainbow',stops:['#ff4d4d','#ffb13b','#ffe84d','#4ddb73','#3da9ff','#a05bff']},
+  {id:'galaxy',stops:['#1d1b4b','#5b3fb5','#d65bd0']},{id:'mint',stops:['#b8f5d0','#6fd6ff']}];
+const DEFAULT_BASE='#ffffff';
+const bcss=b=>b.stops?`linear-gradient(135deg,${b.stops.join(',')})`:b.id;
+const PALETTE=['#ffffff','#2b2b3a','#ff4d8d','#ff8a3d','#ffd23f','#3ecf6e','#2fb8e8','#4f6bff','#9b5bff','#8b5a2b'];
+const PATS=['none','dots','stripes','hearts','stars','checks','waves','zigzag','flowers','plaid'];
+const STK=[['🐾 Animals',['🐱','🐶','🦄','🐼','🐸','🦊','🐰','🦋','🐙','🐢','🦖','🐝']],
+  ['💖 Cute',['❤️','⭐','🌈','☁️','🌸','🍓','🍭','🎀','👑','🔥','✨','🌙']],
+  ['🚀 Fun',['🚀','👽','🪐','⚽','🎮','🎸','🏀','🚲','🎨','🍕','🍩','🍦']],
+  ['😎 Faces',['😎','🥳','😍','🤩','😜','🤖','👻','😺','🙈','🦸','🧜','🧚']]];
+const GEMK=['round','diamond','heart','star'];
+const GEMC=['#ff4d8d','#ffd23f','#3ecf6e','#2fb8e8','#9b5bff','#ffffff','#ff8a3d'];
+const CUSTOMERS=[{n:'Mia',a:'👧',g:'pink',e:'🦄'},{n:'Leo',a:'👦',g:'blue',e:'🚀'},{n:'Ava',a:'👩‍🎤',g:'purple',e:'🐱'},
+  {n:'Noah',a:'🧒',g:'green',e:'🐸'},{n:'Zoe',a:'👱‍♀️',g:'rainbow',e:'🌈'},{n:'Kai',a:'🧑‍🚀',g:'yellow',e:'🦋'}];
+const CGROUPS={pink:['#ff6fa5','#f9c5d1','bubblegum','sunset'],blue:['#4f8bff','#35c4d6','#bfe9ff','ocean'],purple:['#9b6bff','galaxy'],
+  green:['#5fd068','#c9f2c7','mint'],rainbow:['rainbow'],yellow:['#ffd23f','#ff8a3d','sunset']};
+
+/* ---------- state ---------- */
+const state={scene:'phone',tool:'color',sel:null,active:{phone:'case',pods:'case'},scenes:{},
+  o:{stk:'🐱',cat:0,stkS:64,gemK:'round',gemC:'#ff4d8d',gemS:26,penT:'marker',penC:'#ff4d8d',penW:8,txt:'',txtC:'#ffffff',txtS:46}};
+const freshScene=sid=>{const parts={};for(const k in SCENES[sid].parts)parts[k]={base:DEFAULT_BASE,pat:'none',pc:'#ff4d8d'};return{parts,items:[]};};
+for(const s in SCENES)state.scenes[s]=freshScene(s);
+const undoStack=[];
+const cur=()=>state.scenes[state.scene];
+const curPart=()=>cur().parts[state.active[state.scene]];
+const snap=()=>{undoStack.push(JSON.stringify(state.scenes));if(undoStack.length>60)undoStack.shift();$('#undoBtn').disabled=false;};
+let cust=pick(CUSTOMERS);
+
+/* ---------- sound / toast / confetti ---------- */
+let ac=null,muted=false;
+function beep(f,d=.09,type='sine',v=.07,delay=0){if(muted)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);
+  g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d);}catch(e){}}
+function sfx(k){if(k==='stk')beep(rnd(480,760),.1,'triangle');else if(k==='gem')beep(rnd(900,1400),.07,'sine',.05);
+  else if(k==='pop')beep(660,.07,'triangle');else if(k==='win')[523,659,784,1047].forEach((f,i)=>beep(f,.16,'triangle',.07,i*.09));}
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1900);}
+function confetti(){for(let i=0;i<90;i++){const c=document.createElement('i');c.className='cf';c.style.left=rnd(0,100)+'vw';
+  c.style.background=pick(['#ff4d8d','#ffd23f','#3ecf6e','#2fb8e8','#9b5bff','#ff8a3d']);c.style.animationDuration=rnd(2,4)+'s';
+  c.style.animationDelay=rnd(0,.7)+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),5200);}}
+
+/* ---------- patterns ---------- */
+const starPts=(R,r,n=5,cx=0,cy=0)=>{const a=[];for(let i=0;i<n*2;i++){const rad=i%2?r:R,ang=Math.PI*i/n-Math.PI/2;a.push((cx+rad*Math.cos(ang)).toFixed(1)+','+(cy+rad*Math.sin(ang)).toFixed(1));}return a.join(' ');};
+function patInner(k,c){switch(k){
+  case 'dots':return `<circle cx="12" cy="12" r="7" fill="${c}"/><circle cx="36" cy="36" r="7" fill="${c}"/>`;
+  case 'stripes':return `<rect width="48" height="16" fill="${c}"/>`;
+  case 'hearts':return `<path d="M24 40C6 27 8 11 18 11c4 0 6 3 6 5 0-2 2-5 6-5 10 0 12 16-6 29z" fill="${c}"/>`;
+  case 'stars':return `<polygon points="${starPts(15,6.5,5,24,25)}" fill="${c}"/>`;
+  case 'checks':return `<rect width="24" height="24" fill="${c}"/><rect x="24" y="24" width="24" height="24" fill="${c}"/>`;
+  case 'waves':return `<path d="M-2 14Q10 0 24 14T50 14M-2 38Q10 24 24 38T50 38" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`;
+  case 'zigzag':return `<path d="M0 14L12 4L24 14L36 4L48 14M0 40L12 30L24 40L36 30L48 40" fill="none" stroke="${c}" stroke-width="6" stroke-linejoin="round"/>`;
+  case 'flowers':{let s='';for(let i=0;i<5;i++){const a=i*72*Math.PI/180-Math.PI/2;s+=`<circle cx="${(24+9*Math.cos(a)).toFixed(1)}" cy="${(24+9*Math.sin(a)).toFixed(1)}" r="7" fill="${c}"/>`;}return s+`<circle cx="24" cy="24" r="5" fill="#ffd23f"/>`;}
+  case 'plaid':return `<rect y="14" width="48" height="12" fill="${c}" opacity=".55"/><rect x="14" width="12" height="48" fill="${c}" opacity=".55"/>`;
+  default:return '';}}
+const patDef=(id,k,c)=>`<pattern id="${id}" width="48" height="48" patternUnits="userSpaceOnUse"${k==='stripes'?' patternTransform="rotate(35)"':''}>${patInner(k,c)}</pattern>`;
+
+/* ---------- items ---------- */
+function shade(h,a){const n=parseInt(h.slice(1),16);const f=v=>Math.max(0,Math.min(255,v));
+  return '#'+[f((n>>16)+a),f(((n>>8)&255)+a),f((n&255)+a)].map(v=>v.toString(16).padStart(2,'0')).join('');}
+const lum=h=>{const n=parseInt(h.slice(1),16);return .299*(n>>16)+.587*((n>>8)&255)+.114*(n&255);};
+function gemShape(it){const h=it.s/2,c=it.c,d=shade(c,-50),l=shade(c,70);let b;
+  if(it.k==='round')b=`<circle r="${h}" fill="${c}" stroke="${d}" stroke-width="2"/><circle r="${h*.58}" fill="${l}" opacity=".45"/>`;
+  else if(it.k==='diamond')b=`<polygon points="0,${-h} ${h*.85},${-h*.1} 0,${h} ${-h*.85},${-h*.1}" fill="${c}" stroke="${d}" stroke-width="2" stroke-linejoin="round"/><polygon points="0,${-h} ${h*.3},${-h*.1} 0,${h} ${-h*.3},${-h*.1}" fill="${l}" opacity=".45"/><line x1="${-h*.85}" y1="${-h*.1}" x2="${h*.85}" y2="${-h*.1}" stroke="${d}" stroke-width="1.5" opacity=".6"/>`;
+  else if(it.k==='heart')b=`<path d="M0 ${h}C${-h*1.4} ${h*.05} ${-h*.7} ${-h*.95} 0 ${-h*.35}C${h*.7} ${-h*.95} ${h*1.4} ${h*.05} 0 ${h}Z" fill="${c}" stroke="${d}" stroke-width="2" stroke-linejoin="round"/>`;
+  else b=`<polygon points="${starPts(h,h*.45)}" fill="${c}" stroke="${d}" stroke-width="2" stroke-linejoin="round"/>`;
+  return b+`<ellipse cx="${-h*.35}" cy="${-h*.4}" rx="${h*.25}" ry="${h*.15}" fill="#fff" opacity=".85" transform="rotate(-35 ${-h*.35} ${-h*.4})"/><polygon class="tw" points="${starPts(h*.42,h*.12,4,h*.6,-h*.7)}" fill="#fff"/>`;}
+function strokeMarkup(it){const P=it.pts;
+  if(it.pen==='rainbow'){if(P.length<2)return `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${it.w/2}" fill="hsl(330 90% 60%)" pointer-events="none"/>`;
+    let s='';for(let i=1;i<P.length;i++)s+=`<line x1="${P[i-1][0].toFixed(1)}" y1="${P[i-1][1].toFixed(1)}" x2="${P[i][0].toFixed(1)}" y2="${P[i][1].toFixed(1)}" stroke="hsl(${(i*8)%360} 90% 58%)" stroke-width="${it.w}" stroke-linecap="round"/>`;
+    return `<g pointer-events="none">${s}</g>`;}
+  const d='M'+P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')+(P.length===1?'l.1 0':'');
+  let s=`<path d="${d}" fill="none" stroke="${it.c}" stroke-width="${it.w}" stroke-linecap="round" stroke-linejoin="round" opacity="${it.pen==='glitter'?.9:1}"/>`;
+  if(it.pen==='glitter')s+=it.sp.map(q=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${q[2].toFixed(1)}" fill="${q[3]}"/>`).join('');
+  return `<g pointer-events="none">${s}</g>`;}
+function itemMarkup(it,i,live){if(it.t==='stroke')return strokeMarkup(it);const da=live?` data-i="${i}" style="cursor:grab"`:'',tf=`transform="translate(${it.x.toFixed(1)} ${it.y.toFixed(1)}) rotate(${it.r||0})"`;
+  if(it.t==='sticker')return `<g${da} ${tf}><circle r="${it.s*.6}" fill="rgba(0,0,0,0.001)"/><text font-size="${it.s}" text-anchor="middle" dy=".35em" font-family="${EMOJI_FONT}">${it.v}</text></g>`;
+  if(it.t==='gem')return `<g${da} ${tf}><circle r="${it.s*.62}" fill="rgba(0,0,0,0.001)"/>${gemShape(it)}</g>`;
+  if(it.t==='text'){const dark=lum(it.c)>150;return `<g${da} ${tf}><rect x="${-it.v.length*it.s*.3}" y="${-it.s*.6}" width="${it.v.length*it.s*.6}" height="${it.s*1.2}" fill="rgba(0,0,0,0.001)"/><text text-anchor="middle" dy=".35em" font-size="${it.s}" font-weight="900" font-family="${TEXT_FONT}" fill="${it.c}" stroke="${dark?'#2b2b3a':'#fff'}" stroke-width="${it.s*.1}" paint-order="stroke" stroke-linejoin="round">${esc(it.v)}</text></g>`;}
+  return strokeMarkup(it);}
+function selMarkup(it){if(!it||it.t==='stroke')return '';let hw,hh;
+  if(it.t==='text'){hw=it.v.length*it.s*.32+10;hh=it.s*.7;}else{hw=hh=it.s*(it.t==='gem'?.7:.66);}
+  return `<g pointer-events="none" transform="translate(${it.x} ${it.y}) rotate(${it.r||0})"><rect x="${-hw}" y="${-hh}" width="${hw*2}" height="${hh*2}" rx="12" fill="none" stroke="#ff4d8d" stroke-width="3" stroke-dasharray="7 6"/></g>`;}
+
+/* ---------- scene rendering ---------- */
+function details(sid,uid){let s='';
+  if(sid==='phone'){s=`<path d="${PHONE}" fill-rule="evenodd" fill="url(#gl-${uid})"/><path d="${PHONE}" fill-rule="evenodd" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="3"/>
+    <path d="${CAM}" fill="#1c1c27" stroke="#555" stroke-width="3"/>
+    ${[[225,145],[225,187],[265,166]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="18" fill="#2b2b3b" stroke="#8a8aa0" stroke-width="3"/><circle cx="${x}" cy="${y}" r="9" fill="#0b0b12"/><circle cx="${x-4}" cy="${y-4}" r="3" fill="#7d8cff" opacity=".85"/>`).join('')}
+    <circle cx="268" cy="128" r="6" fill="#ffe9a8"/>`;}
+  else{s=`<path d="${rr(120,440,360,210,80)}" fill="url(#gl-${uid})"/><path d="M121 530H479" stroke="rgba(0,0,0,.3)" stroke-width="4"/>
+    <rect x="270" y="524" width="60" height="12" rx="6" fill="#444" opacity=".7"/><circle cx="300" cy="598" r="7" fill="#5dff8a" stroke="rgba(0,0,0,.3)" stroke-width="2"/>
+    ${[200,400].map(cx=>`<ellipse cx="${cx-20}" cy="195" rx="14" ry="24" fill="#fff" opacity=".4" transform="rotate(-15 ${cx-20} 195)"/><circle cx="${cx}" cy="385" r="8" fill="#222" opacity=".6"/><circle cx="${cx+22}" cy="262" r="5" fill="#222" opacity=".35"/>`).join('')}`;}
+  return `<g pointer-events="none">${s}</g>`;}
+function renderScene(sid,uid,o={}){
+  const sc=SCENES[sid],st=state.scenes[sid];let defs='',under='',fills='',clip='';
+  for(const [pid,p] of Object.entries(sc.parts)){
+    const ps=st.parts[pid],b=BASES.find(x=>x.id===ps.base);let fill=ps.base;
+    if(b&&b.stops){defs+=`<linearGradient id="g-${uid}-${pid}" x1="0" y1="0" x2="1" y2="1">${b.stops.map((c,i)=>`<stop offset="${i/(b.stops.length-1)}" stop-color="${c}"/>`).join('')}</linearGradient>`;fill=`url(#g-${uid}-${pid})`;}
+    if(ps.pat!=='none')defs+=patDef(`p-${uid}-${pid}`,ps.pat,ps.pc);
+    const rule=p.rule?` fill-rule="${p.rule}"`:'',crule=p.rule?` clip-rule="${p.rule}"`:'';
+    p.shapes.forEach(d=>{
+      under+=`<path d="${d}"${rule} fill="#fff" stroke="rgba(0,0,0,.3)" stroke-width="8" stroke-linejoin="round"/>`;
+      fills+=`<path class="part-shape" data-part="${pid}" d="${d}"${rule} fill="${fill}"/>`;
+      if(ps.pat!=='none')fills+=`<path class="part-shape" data-part="${pid}" d="${d}"${rule} fill="url(#p-${uid}-${pid})"/>`;
+      clip+=`<path d="${d}"${crule}/>`;});
+  }
+  defs+=`<clipPath id="c-${uid}">${clip}</clipPath><linearGradient id="gl-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+  const shadow=sid==='phone'?`<ellipse cx="300" cy="700" rx="150" ry="16" fill="rgba(60,40,120,.16)"/><rect x="164" y="190" width="8" height="56" rx="4" fill="#9a9ab0"/><rect x="164" y="262" width="8" height="56" rx="4" fill="#9a9ab0"/><rect x="428" y="250" width="8" height="90" rx="4" fill="#9a9ab0"/>`
+    :`<ellipse cx="300" cy="676" rx="200" ry="18" fill="rgba(60,40,120,.16)"/>`;
+  const items=st.items.map((it,i)=>itemMarkup(it,i,o.live)).join('');
+  const sel=o.live&&state.sel!=null?selMarkup(st.items[state.sel]):'';
+  return `<defs>${defs}</defs>${shadow}${under}${fills}<g clip-path="url(#c-${uid})">${items}</g>${details(sid,uid)}${sel}`;
+}
+const renderStage=()=>{svg.innerHTML=renderScene(state.scene,'st',{live:true});};
+
+/* ---------- missions / customer ---------- */
+const MIS=[['🎨','Pick a color',s=>s.colors>=1],['🔷','Add a pattern',s=>s.patterns>=1],['🦄','Add 3 stickers',s=>s.stickers>=3],
+  ['💎','Add 5 gems',s=>s.gems>=5],['✏️','Doodle or add a name',s=>s.doodles>=1],['🎧','Decorate both items',s=>s.both]];
+const done=new Set();
+function stats(){const s={colors:0,patterns:0,stickers:0,gems:0,doodles:0,both:true,stk:new Set(),bases:[]};
+  for(const sid in state.scenes){const st=state.scenes[sid];let ch=0;
+    for(const p of Object.values(st.parts)){if(p.base!==DEFAULT_BASE){s.colors++;ch++;s.bases.push(p.base);}if(p.pat!=='none'){s.patterns++;ch++;}}
+    for(const it of st.items){ch++;if(it.t==='sticker'){s.stickers++;s.stk.add(it.v);}else if(it.t==='gem')s.gems++;else s.doodles++;}
+    if(ch<3)s.both=false;}
+  return s;}
+const wishes=s=>({col:s.bases.some(b=>CGROUPS[cust.g].includes(b)),stk:s.stk.has(cust.e)});
+function updMissions(quiet){const s=stats(),fresh=[];
+  MIS.forEach((m,i)=>{const ok=m[2](s);if(ok&&!done.has(i)){done.add(i);fresh.push(m);}if(!ok)done.delete(i);});
+  if(!quiet&&fresh.length){toast(`${fresh[0][0]} Mission done: ${fresh[0][1]}!`);sfx('win');if(done.size===MIS.length){confetti();setTimeout(()=>toast('🎉 All missions done! Tap “I’m done!”'),1900);}}
+  const w=wishes(s);
+  orderEl.innerHTML=`<div class="cust"><div class="av">${cust.a}</div><div class="say"><b>${cust.n}</b> wants something <span class="pill ${w.col?'ok':''}">${cust.g.toUpperCase()}${w.col?' ✔':''}</span> with a <span class="pill ${w.stk?'ok':''}">${cust.e}${w.stk?' ✔':''}</span></div></div>
+    <div class="mis">${MIS.map((m,i)=>`<span class="m ${done.has(i)?'ok':''}">${done.has(i)?'✅':m[0]} ${m[1]}</span>`).join('')}</div>
+    <div class="bar"><i style="width:${done.size/MIS.length*100}%"></i></div>`;
+}
+
+/* ---------- panel ---------- */
+const TOOLS=[['color','🎨','Color'],['pattern','🔷','Pattern'],['sticker','🦄','Stickers'],['gem','💎','Gems'],['draw','✏️','Draw'],['text','🔤','Name']];
+function renderTools(){toolsEl.innerHTML=TOOLS.map(t=>`<button class="tool ${state.tool===t[0]?'on':''}" data-tool="${t[0]}"><b>${t[1]}</b>${t[2]}</button>`).join('');}
+const sws=(arr,c,act)=>arr.map(x=>`<button class="sw ${x===c?'on':''}" style="background:${x}" data-act="${act}" data-v="${x}" aria-label="${x}"></button>`).join('');
+function chips(){const parts=SCENES[state.scene].parts,ks=Object.keys(parts);if(ks.length<2)return '';
+  return `<div class="chips"><span>Decorating:</span>${ks.map(k=>`<button class="chip ${state.active[state.scene]===k?'on':''}" data-act="part" data-v="${k}">${parts[k].label}</button>`).join('')}</div>`;}
+function renderPanel(){const o=state.o,p=curPart(),t=state.tool;let h='';
+  if(t==='color'){h=chips()+`<h3>Pick a color</h3><div class="grid sws">${BASES.map(b=>`<button class="sw big ${p.base===b.id?'on':''}" style="background:${bcss(b)}" data-act="base" data-v="${b.id}"></button>`).join('')}</div>
+    <p class="hint">${Object.keys(SCENES[state.scene].parts).length>1?'You can also tap a part on the picture to choose it!':'Tap a color to paint the whole case.'}</p>`;}
+  else if(t==='pattern'){const b=BASES.find(x=>x.id===p.base);
+    h=chips()+`<h3>Pattern</h3><div class="grid pats">${PATS.map(k=>`<button class="pat ${p.pat===k?'on':''}" data-act="pat" data-v="${k}"><svg viewBox="0 0 48 48"><defs>${b.stops?`<linearGradient id="tg" x1="0" y1="0" x2="1" y2="1">${b.stops.map((c,i)=>`<stop offset="${i/(b.stops.length-1)}" stop-color="${c}"/>`).join('')}</linearGradient>`:''}${k!=='none'?patDef('th-'+k,k,p.pc):''}</defs><rect width="48" height="48" fill="${b.stops?'url(#tg)':b.id}"/>${k!=='none'?`<rect width="48" height="48" fill="url(#th-${k})"/>`:`<path d="M10 10L38 38M38 10L10 38" stroke="#bbb" stroke-width="4"/>`}</svg></button>`).join('')}</div>
+    <h3>Pattern color</h3><div class="row">${sws(PALETTE,p.pc,'pc')}</div>`;}
+  else if(t==='sticker'){h=`<div class="cats">${STK.map((c,i)=>`<button class="cat ${o.cat===i?'on':''}" data-act="cat" data-v="${i}">${c[0]}</button>`).join('')}</div>
+    <div class="grid stks">${STK[o.cat][1].map(e=>`<button class="stk ${o.stk===e?'on':''}" data-act="stk" data-v="${e}">${e}</button>`).join('')}</div>
+    <h3>Size</h3><input type="range" id="stkS" min="36" max="120" value="${o.stkS}">
+    <p class="hint">Tap the picture to stick it on. Drag to move it. Tap a sticker to spin, resize or remove it.</p>`;}
+  else if(t==='gem'){h=`<h3>Shape</h3><div class="row">${GEMK.map(k=>`<button class="opt ${o.gemK===k?'on':''}" data-act="gemk" data-v="${k}"><svg viewBox="-16 -16 32 32">${gemShape({k,c:o.gemC,s:26})}</svg></button>`).join('')}</div>
+    <h3>Color</h3><div class="row">${sws(GEMC,o.gemC,'gemc')}</div><h3>Size</h3><input type="range" id="gemS" min="16" max="48" value="${o.gemS}">
+    <p class="hint">Tap to add a gem, or drag your finger to bedazzle! ✨</p>`;}
+  else if(t==='draw'){h=`<h3>Pen</h3><div class="row">${[['marker','✏️ Marker'],['rainbow','🌈 Rainbow'],['glitter','✨ Glitter']].map(x=>`<button class="opt ${o.penT===x[0]?'on':''}" data-act="pent" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
+    <h3>Color</h3><div class="row">${sws(PALETTE,o.penC,'penc')}</div>
+    <h3>Thickness</h3><div class="row">${[4,8,14,22].map(w=>`<button class="opt ${o.penW===w?'on':''}" data-act="penw" data-v="${w}"><span class="dot" style="width:${w+4}px;height:${w+4}px;${o.penW===w?'background:#fff':''}"></span></button>`).join('')}</div>
+    <p class="hint">Draw right on the picture with your finger or mouse!</p>`;}
+  else{h=`<h3>Type a name or word</h3><input type="text" id="txtIn" maxlength="12" placeholder="Your name…" value="${esc(o.txt)}" autocomplete="off">
+    <h3>Color</h3><div class="row">${sws(PALETTE,o.txtC,'txtc')}</div><h3>Size</h3><input type="range" id="txtS" min="28" max="90" value="${o.txtS}">
+    <p class="hint">Type something, then tap the picture to put it there.</p>`;}
+  panel.innerHTML=h;}
+function updSel(){const it=state.sel!=null?cur().items[state.sel]:null;
+  if(!it){selbar.innerHTML='Tap a sticker, gem or name to resize, spin or remove it';return;}
+  const rot=it.t!=='gem'?`<button data-sa="rl" title="Turn left">⟲</button><button data-sa="rr" title="Turn right">⟳</button>`:'';
+  selbar.innerHTML=`<button data-sa="small" title="Smaller">➖</button><button data-sa="big" title="Bigger">➕</button>${rot}<button data-sa="dup" title="Copy">👯</button><button data-sa="front" title="Bring to front">⬆️</button><button class="del" data-sa="del" title="Remove">🗑️</button>`;}
+function renderTabs(){$('#scenetabs').innerHTML=Object.entries(SCENES).map(([k,s])=>`<button class="tab ${state.scene===k?'on':''}" data-scene="${k}">${s.icon} ${s.name}</button>`).join('');}
+const refresh=()=>{renderTabs();renderTools();renderPanel();renderStage();updSel();updMissions(true);$('#undoBtn').disabled=!undoStack.length;};
+
+/* ---------- interaction ---------- */
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse());};
+function inScene(p){const dp=new DOMPoint(p.x,p.y);return [...svg.querySelectorAll('.part-shape')].some(el=>{try{return el.isPointInFill(dp);}catch(_){return true;}});}
+let drag=null,lastGem=null,nudgeT=0;
+const nudge=()=>{const n=Date.now();if(n-nudgeT>1500){nudgeT=n;toast('Tap on the '+(state.scene==='phone'?'phone case':'earpods')+'! 👆');}};
+svg.addEventListener('pointerdown',e=>{e.preventDefault();try{svg.setPointerCapture(e.pointerId);}catch(_){}
+  const p=pt(e),st=cur(),t=state.tool,o=state.o,tgt=e.target;
+  const partEl=tgt.closest&&tgt.closest('[data-part]');
+  if(partEl&&Object.keys(SCENES[state.scene].parts).length>1&&state.active[state.scene]!==partEl.dataset.part){state.active[state.scene]=partEl.dataset.part;if(t==='color'||t==='pattern')renderPanel();}
+  const itemEl=tgt.closest&&tgt.closest('[data-i]'),hit=itemEl?+itemEl.dataset.i:null;
+  if(t==='draw'){snap();const it={t:'stroke',pen:o.penT,c:o.penC,w:o.penW,pts:[[p.x,p.y]],sp:[]};
+    if(it.pen==='glitter')it.sp.push([p.x,p.y,2,'#fff']);st.items.push(it);state.sel=null;drag={m:'stroke',it};renderStage();updSel();return;}
+  if(t==='gem'){if(!inScene(p)){nudge();return;}snap();st.items.push({t:'gem',k:o.gemK,c:o.gemC,x:p.x,y:p.y,s:o.gemS,r:0});lastGem=p;drag={m:'gems'};state.sel=null;sfx('gem');renderStage();updSel();updMissions();return;}
+  const placing=t==='sticker'||t==='text';
+  if(hit!=null&&(!placing||hit===state.sel)){const it=st.items[hit];snap();state.sel=hit;drag={m:'move',i:hit,dx:it.x-p.x,dy:it.y-p.y};renderStage();updSel();return;}
+  if(placing){if(!inScene(p)){nudge();return;}
+    let it;if(t==='sticker')it={t:'sticker',v:o.stk,x:p.x,y:p.y,s:o.stkS,r:0};
+    else{const v=o.txt.trim();if(!v){toast('Type a name first! ⌨️');return;}it={t:'text',v,c:o.txtC,x:p.x,y:p.y,s:o.txtS,r:0};}
+    snap();st.items.push(it);state.sel=st.items.length-1;drag={m:'move',i:state.sel,dx:0,dy:0};sfx('stk');renderStage();updSel();updMissions();return;}
+  if(hit==null){state.sel=null;renderStage();updSel();}
+  else{const it=st.items[hit];snap();state.sel=hit;drag={m:'move',i:hit,dx:it.x-p.x,dy:it.y-p.y};renderStage();updSel();}
+});
+svg.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e),o=state.o,st=cur();
+  if(drag.m==='move'){const it=st.items[drag.i];if(!it)return;const np={x:p.x+drag.dx,y:p.y+drag.dy};if(inScene(np)){it.x=np.x;it.y=np.y;renderStage();}}
+  else if(drag.m==='gems'){if(Math.hypot(p.x-lastGem.x,p.y-lastGem.y)>=o.gemS*1.05&&inScene(p)){st.items.push({t:'gem',k:o.gemK,c:o.gemC,x:p.x,y:p.y,s:o.gemS,r:0});lastGem=p;sfx('gem');renderStage();}}
+  else if(drag.m==='stroke'){const it=drag.it,l=it.pts[it.pts.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])<3)return;it.pts.push([p.x,p.y]);
+    if(it.pen==='glitter')for(let k=0;k<2;k++)it.sp.push([p.x+rnd(-it.w,it.w),p.y+rnd(-it.w,it.w),rnd(1.2,3.3),pick(['#fff','#fff','#ffe27a'])]);renderStage();}
+});
+const endDrag=()=>{if(drag){drag=null;updMissions();}};
+svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
+
+toolsEl.addEventListener('click',e=>{const b=e.target.closest('[data-tool]');if(!b)return;state.tool=b.dataset.tool;renderTools();renderPanel();
+  svg.style.cursor=state.tool==='draw'?'crosshair':'default';});
+$('#scenetabs').addEventListener('click',e=>{const b=e.target.closest('[data-scene]');if(!b)return;state.scene=b.dataset.scene;state.sel=null;refresh();});
+panel.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v,o=state.o,p=curPart();
+  switch(a){
+    case 'part':state.active[state.scene]=v;renderPanel();return;
+    case 'base':snap();p.base=v;sfx('pop');break;
+    case 'pat':snap();p.pat=v;sfx('pop');break;
+    case 'pc':snap();p.pc=v;if(p.pat==='none')p.pat='dots';sfx('pop');break;
+    case 'cat':o.cat=+v;renderPanel();return;
+    case 'stk':o.stk=v;renderPanel();return;
+    case 'gemk':o.gemK=v;renderPanel();return;case 'gemc':o.gemC=v;renderPanel();return;
+    case 'pent':o.penT=v;renderPanel();return;case 'penc':o.penC=v;renderPanel();return;case 'penw':o.penW=+v;renderPanel();return;
+    case 'txtc':o.txtC=v;renderPanel();return;}
+  renderStage();renderPanel();updMissions();$('#undoBtn').disabled=false;});
+panel.addEventListener('input',e=>{const id=e.target.id,o=state.o,v=e.target.value;
+  if(id==='stkS')o.stkS=+v;else if(id==='gemS')o.gemS=+v;else if(id==='txtS')o.txtS=+v;else if(id==='txtIn')o.txt=v;});
+selbar.addEventListener('click',e=>{const b=e.target.closest('[data-sa]');if(!b||state.sel==null)return;const st=cur(),it=st.items[state.sel];if(!it)return;snap();
+  switch(b.dataset.sa){
+    case 'big':it.s=Math.min(240,it.s*1.18);break;case 'small':it.s=Math.max(14,it.s/1.18);break;
+    case 'rl':it.r=(it.r||0)-15;break;case 'rr':it.r=(it.r||0)+15;break;
+    case 'front':st.items.push(st.items.splice(state.sel,1)[0]);state.sel=st.items.length-1;break;
+    case 'dup':{const c=JSON.parse(JSON.stringify(it));c.x+=18;c.y+=18;st.items.push(c);state.sel=st.items.length-1;sfx('stk');break;}
+    case 'del':st.items.splice(state.sel,1);state.sel=null;break;}
+  renderStage();updSel();updMissions();});
+
+function undo(){if(!undoStack.length)return;state.scenes=JSON.parse(undoStack.pop());state.sel=null;refresh();}
+$('#undoBtn').addEventListener('click',undo);
+let clearT=null;
+$('#clearBtn').addEventListener('click',e=>{const b=e.currentTarget;
+  if(!clearT){b.textContent='Sure? Tap again';clearT=setTimeout(()=>{b.textContent='🧹 Clear';clearT=null;},2500);return;}
+  clearTimeout(clearT);clearT=null;b.textContent='🧹 Clear';snap();state.scenes[state.scene]=freshScene(state.scene);state.sel=null;refresh();});
+$('#soundBtn').addEventListener('click',e=>{muted=!muted;e.currentTarget.textContent=muted?'🔇':'🔊';});
+$('#surpriseBtn').addEventListener('click',()=>{snap();const st=cur();
+  for(const k in st.parts){const p=st.parts[k];p.base=pick(BASES).id;p.pat=pick(PATS.filter(x=>x!=='none'));p.pc=pick(PALETTE.filter(c=>c!==p.base));}
+  st.items=[];state.sel=null;renderStage();
+  const n=Math.floor(rnd(9,15));let tries=0;
+  while(st.items.length<n&&tries++<200){const p={x:rnd(110,490),y:rnd(90,690)};if(!inScene(p))continue;
+    if(Math.random()<.55)st.items.push({t:'sticker',v:pick(pick(STK)[1]),x:p.x,y:p.y,s:rnd(44,70),r:Math.round(rnd(-20,20))});
+    else st.items.push({t:'gem',k:pick(GEMK),c:pick(GEMC),x:p.x,y:p.y,s:rnd(20,34),r:0});}
+  sfx('win');refresh();});
+window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if((e.key==='Delete'||e.key==='Backspace')&&state.sel!=null){snap();cur().items.splice(state.sel,1);state.sel=null;renderStage();updSel();updMissions();}
+  else if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo();}
+  else if(e.key==='Escape'){state.sel=null;renderStage();updSel();}});
+
+/* ---------- finish ---------- */
+function finalSVG(){return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760"><defs><linearGradient id="bgf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3f1"/><stop offset="1" stop-color="#d9ecff"/></linearGradient></defs>
+  <rect width="1200" height="760" fill="url(#bgf)"/><g>${renderScene('phone','fp')}</g><g transform="translate(600 0)">${renderScene('pods','fe')}</g>
+  <text x="600" y="742" text-anchor="middle" font-size="28" font-weight="800" fill="#6a5acd" font-family="${TEXT_FONT}">Designed for ${esc(cust.n)} ${cust.a}</text></svg>`;}
+function finish(){const s=stats(),w=wishes(s);
+  const stars=Math.min(5,Math.max(1,Math.ceil(done.size*4/MIS.length)+(w.col&&w.stk?1:0)));
+  let msg;if(w.col&&w.stk)msg=`${cust.n} LOVES it! Exactly what they wanted! 🎉`;
+  else if(w.col)msg=`${cust.n} likes it! They were hoping for a ${cust.e} too.`;
+  else if(w.stk)msg=`${cust.n} likes it! They wanted something ${cust.g.toUpperCase()}.`;
+  else msg=`${cust.n} thinks it's interesting! Next time try ${cust.g.toUpperCase()} and a ${cust.e}.`;
+  $('#sheet').innerHTML=`${finalSVG()}<div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(5-stars)}</div><p>${msg}</p>
+    <div class="row"><button class="btn go" id="saveBtn">💾 Save picture</button><button class="btn" id="keepBtn">🎨 Keep decorating</button><button class="btn" id="newBtn">🆕 New customer</button></div>`;
+  $('#modal').classList.add('show');sfx('win');if(stars>=4)confetti();}
+$('#finishBtn').addEventListener('click',finish);
+$('#sheet').addEventListener('click',e=>{const id=e.target.id;
+  if(id==='keepBtn')$('#modal').classList.remove('show');
+  else if(id==='newBtn'){$('#modal').classList.remove('show');for(const s in SCENES)state.scenes[s]=freshScene(s);undoStack.length=0;done.clear();state.sel=null;
+    let c;do{c=pick(CUSTOMERS);}while(c===cust);cust=c;refresh();}
+  else if(id==='saveBtn'){const img=new Image();
+    img.onload=()=>{try{const c=document.createElement('canvas');c.width=2400;c.height=1520;const x=c.getContext('2d');x.scale(2,2);x.drawImage(img,0,0,1200,760);
+      c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='my-phone-case-design.png';document.body.appendChild(a);a.click();a.remove();toast('Saved! 💾');});}
+      catch(_){toast('Could not save. Try a screenshot!');}};
+    img.onerror=()=>toast('Could not save. Try a screenshot!');
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(finalSVG());}
+  else if(e.target===$('#sheet')){}});
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').classList.remove('show');});
+
+refresh();
+window.__game={state,stats,finish,cur};
+})();
+</script>
+</body>
+</html>
