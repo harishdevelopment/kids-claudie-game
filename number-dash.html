@@ -1,0 +1,213 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Merge Climb 3D</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;font-family:system-ui,sans-serif;color:#fff;touch-action:none;user-select:none}
+canvas{display:block}
+#hud{position:fixed;top:8px;left:0;right:0;text-align:center;pointer-events:none}
+#hud b{font-size:26px}
+#bar{height:6px;width:60%;margin:6px auto;background:#ffffff22;border-radius:4px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#ffd84a}
+#menu{position:fixed;top:8px;left:8px;padding:8px 12px;border:0;border-radius:10px;background:#ffffff22;color:#fff;font-size:15px}
+#toast{position:fixed;top:90px;left:0;right:0;text-align:center;pointer-events:none;opacity:0;transition:.3s;font-weight:600;text-shadow:0 2px 6px #000}
+#pad{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,58px);gap:6px}
+#pad button{height:50px;font-size:22px;border:0;border-radius:12px;background:#ffffff26;color:#fff}
+#pad .u{grid-column:2}
+#ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000a;z-index:5}
+.box{background:#1a2142;border-radius:18px;padding:22px;max-width:320px;text-align:center}
+.box button{display:block;width:100%;margin:8px 0 0;padding:12px;border:0;border-radius:10px;font-size:16px;background:#3d5afe;color:#fff}
+.box button[disabled]{background:#444;opacity:.6}
+#pal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#1a2142;padding:14px;border-radius:16px;display:none;z-index:4;text-align:center}
+#pal div.sw{display:grid;grid-template-columns:repeat(4,44px);gap:8px;justify-content:center;margin-top:8px}
+#pal span{height:44px;border-radius:10px;border:2px solid #fff6}
+#pal label{display:block;margin-top:10px;font-size:14px}
+</style></head><body>
+<div id="hud"><b id="val">2</b><div id="bar"><i></i></div><small id="info"></small></div>
+<button id="menu">☰ Menu</button>
+<div id="toast"></div>
+<div id="pad"><button class="u" data-d="0,1">▲</button><button data-d="-1,0">◀</button><button data-d="0,-1">▼</button><button data-d="1,0">▶</button></div>
+<div id="pal"><div>Pick a colour</div><div class="sw" id="sw"></div><label><input type="checkbox" id="all"> Apply to all numbers</label></div>
+<div id="ov"></div>
+
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+const $=id=>document.getElementById(id);
+const W=7,TILE=1.2,GOAL=10000;
+// decoy = bigger numbers (harmless, red), traps = smaller snacks (blue), holes = gaps in the floor
+const LV=[
+ {name:'Easy',  start:2,fmin:.5, fmax:.95,decoy:.25,holes:0,   traps:.30},
+ {name:'Medium',start:2,fmin:.4, fmax:.9, decoy:.25,holes:.08, traps:.25},
+ {name:'Hard',  start:2,fmin:.35,fmax:.85,decoy:.25,holes:.16, traps:.20},
+ {name:'Insane',start:2,fmin:.3, fmax:.8, decoy:.25,holes:.25, traps:.15}];
+let unlocked=false;try{unlocked=localStorage.getItem('mc10k')==='1'}catch(e){}
+let lvl=0,G,R,P,cubes=[],world,busy=false,over=false,gAll=null,sel=null,curV=2;
+
+// ---------- scene ----------
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1020);scene.fog=new THREE.Fog(0x0b1020,12,38);
+const cam=new THREE.PerspectiveCamera(55,1,.1,100);
+scene.add(new THREE.AmbientLight(0xffffff,.7));
+const sun=new THREE.DirectionalLight(0xffffff,1.1);sun.position.set(4,10,6);scene.add(sun);
+{const p=[];for(let i=0;i<500;i++)p.push((Math.random()-.5)*120,(Math.random()-.5)*60+10,-Math.random()*200+20);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+ scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:.25,color:0xffffff,fog:false})));}
+function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+// ---------- number cubes ----------
+const matCache=new Map();
+function mat(v,col,pl){
+ const k=v+'|'+col+'|'+pl;if(matCache.has(k))return matCache.get(k);
+ const s=256,cv=document.createElement('canvas');cv.width=cv.height=s;const g=cv.getContext('2d');
+ g.fillStyle=col;g.fillRect(0,0,s,s);
+ g.strokeStyle=pl?'#ffe27a':'rgba(255,255,255,.55)';g.lineWidth=pl?20:10;g.strokeRect(5,5,s-10,s-10);
+ const t=String(v);let fs=150;g.font=`800 ${fs}px system-ui,sans-serif`;
+ while(g.measureText(t).width>s-50&&fs>20){fs-=6;g.font=`800 ${fs}px system-ui,sans-serif`}
+ g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=fs/8;g.strokeStyle='rgba(0,0,0,.65)';
+ g.strokeText(t,s/2,s/2+6);g.fillStyle='#fff';g.fillText(t,s/2,s/2+6);
+ const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=4;
+ const m=new THREE.MeshStandardMaterial({map:tx,roughness:.35,metalness:.1,emissive:pl?0x553d00:0});
+ matCache.set(k,m);return m;
+}
+const geo=new THREE.BoxGeometry(.9,.9,.9);
+const relCol=v=>v<curV?'#2f7de1':'#e03a3a';   // blue = smaller than you, red = bigger
+function mkCube(v,pl){const col=gAll||(pl?'#d99a00':relCol(v));const m=new THREE.Mesh(geo,mat(v,col,pl));m.userData={v,col,pl,custom:!!gAll};return m}
+const paint=m=>{m.material=mat(m.userData.v,m.userData.col,m.userData.pl)};
+function recolor(){cubes.forEach(m=>{if(!m.userData.custom){m.userData.col=relCol(m.userData.v);paint(m)}})}
+const xz=(r,c)=>[(c-(W-1)/2)*TILE,-r*TILE];
+
+// ---------- level generation ----------
+function gen(){
+ const L=LV[lvl],mid=W>>1,des=[{c:mid,E:L.start}];let E=L.start,c=mid;
+ while(E<GOAL){ // guaranteed path: each step has a number smaller than you to eat
+  const d=Math.max(1,Math.min(E-1,Math.floor(E*(L.fmin+Math.random()*(L.fmax-L.fmin)))));
+  c=Math.max(0,Math.min(W-1,c+(Math.random()*3|0)-1));E+=d;des.push({c,d,E});
+ }
+ R=des.length+1;G=[];
+ for(let r=0;r<R;r++){G[r]=[];for(let k=0;k<W;k++)G[r][k]={hole:false,v:0,cube:null}}
+ for(let r=1;r<R-1;r++){const Ep=des[r-1].E;for(let k=0;k<W;k++){const x=Math.random();
+  if(x<L.holes)G[r][k].hole=true;
+  else if(x<L.holes+L.traps)G[r][k].v=Math.max(1,Math.floor(Ep*(.2+Math.random()*.7)));      // smaller snacks
+  else if(x<L.holes+L.traps+L.decoy)G[r][k].v=Math.floor(Ep*(1.1+Math.random()*1.5))+1;      // bigger numbers
+ }}
+ for(let r=1;r<R-1;r++){const d=des[r];G[r][d.c]={hole:false,v:d.d,cube:null};
+  if(d.c!==des[r-1].c)G[r-1][d.c]={hole:false,v:0,cube:null};}
+}
+function build(){
+ if(world)scene.remove(world);world=new THREE.Group();scene.add(world);cubes=[];
+ curV=LV[lvl].start;
+ gen();
+ const tg=new THREE.BoxGeometry(TILE*.96,.3,TILE*.96);
+ const A=new THREE.MeshStandardMaterial({color:0x3b4a7a}),B=new THREE.MeshStandardMaterial({color:0x2f3b66});
+ const K=new THREE.MeshStandardMaterial({color:0x111111}),Wt=new THREE.MeshStandardMaterial({color:0xf4f4f4});
+ for(let r=0;r<R;r++)for(let c=0;c<W;c++){const ce=G[r][c];if(ce.hole)continue;
+  const t=new THREE.Mesh(tg,r===R-1?((r+c)%2?K:Wt):((r+c)%2?A:B));const [x,z]=xz(r,c);t.position.set(x,-.15,z);world.add(t);
+  if(ce.v){const m=mkCube(ce.v,false);m.position.set(x,.45,z);world.add(m);ce.cube=m;cubes.push(m)}}
+ // finish gate
+ const [,fz]=xz(R-1,0),gw=W*TILE;
+ const pm=new THREE.MeshStandardMaterial({color:0xffd84a});
+ for(const s of[-1,1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,2.4),pm);p.position.set(s*gw/2,1.2,fz);world.add(p)}
+ const cv=document.createElement('canvas');cv.width=512;cv.height=96;const g=cv.getContext('2d');
+ g.fillStyle='#ffd84a';g.fillRect(0,0,512,96);g.fillStyle='#111';g.font='800 64px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('FINISH',256,52);
+ const ban=new THREE.Mesh(new THREE.PlaneGeometry(gw,gw*96/512),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),side:2}));
+ ban.position.set(0,2.3,fz);world.add(ban);
+ // drifting clouds
+ for(let i=0;i<14;i++){const c=new THREE.Mesh(new THREE.SphereGeometry(1+Math.random()*2,10,8),new THREE.MeshBasicMaterial({color:0x1b2550,transparent:true,opacity:.6}));
+  c.scale.y=.4;c.position.set((Math.random()-.5)*40,-4-Math.random()*6,-Math.random()*R*TILE);world.add(c)}
+ // player
+ const pm2=mkCube(LV[lvl].start,true);pm2.scale.setScalar(1.1);const [px,pz]=xz(0,W>>1);pm2.position.set(px,.55,pz);world.add(pm2);
+ P={r:0,c:W>>1,v:LV[lvl].start,mesh:pm2,base:.55};busy=false;over=false;hud();
+ cam.position.set(px,6,pz+7);
+}
+
+// ---------- tweens ----------
+const tw=[];const tween=(d,f,done)=>tw.push({t:0,d,f,done});
+function hud(){$('val').textContent=P.v.toLocaleString();$('bar').firstChild.style.width=(P.r/(R-1)*100)+'%';
+ $('info').textContent=`${LV[lvl].name} · row ${P.r}/${R-1} · 🔵 eat · 🔴 too big`}
+let tt;function toast(s){const e=$('toast');e.textContent=s;e.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>e.style.opacity=0,1600)}
+
+// ---------- movement ----------
+function hop(nr,nc,done){busy=true;const m=P.mesh,a=m.position.clone(),[x,z]=xz(nr,nc);
+ const ce=G[nr]&&G[nr][nc],ty=(ce&&ce.cube&&ce.cube.userData.v>=P.v)?1.45:.55; // stand on top of bigger numbers
+ tween(.17,k=>m.position.set(a.x+(x-a.x)*k,a.y+(ty-a.y)*k+Math.sin(Math.PI*k)*.45,a.z+(z-a.z)*k),done)}
+function bump(dc,dr){busy=true;const m=P.mesh,a=m.position.clone();
+ tween(.18,k=>{const s=Math.sin(Math.PI*k)*.18;m.position.set(a.x+dc*s,a.y,a.z-dr*s)},()=>busy=false)}
+function fall(){over=true;busy=true;const m=P.mesh;
+ tween(.9,k=>{m.position.y=.55-k*k*14;m.rotation.x=k*4;m.rotation.z=k*3},()=>{busy=false;
+  menu('You fell! 😵','Mind the edges and the holes.',[['Try again',build]])})}
+function move(dc,dr){
+ if(busy||over)return;const nr=P.r+dr,nc=P.c+dc;
+ if(nr<0||nr>=R){bump(dc,dr);return}
+ if(nc<0||nc>=W){hop(nr,nc,fall);return}
+ const ce=G[nr][nc];
+ if(ce.cube&&ce.cube.userData.v<P.v){ // merge into a smaller number
+  hop(nr,nc,()=>{world.remove(ce.cube);cubes=cubes.filter(x=>x!==ce.cube);P.v+=ce.cube.userData.v;ce.cube=null;ce.v=0;
+   P.r=nr;P.c=nc;P.mesh.userData.v=P.v;paint(P.mesh);
+   tween(.25,k=>P.mesh.scale.setScalar(1.1*(1+.3*Math.sin(Math.PI*k))),()=>{});after()});
+ }else if(ce.hole)hop(nr,nc,fall);
+ else hop(nr,nc,()=>{P.r=nr;P.c=nc;after()});
+}
+function after(){busy=false;P.base=G[P.r][P.c].cube?1.45:.55;curV=P.v;recolor();hud();
+ if(P.v>=GOAL&&!unlocked){unlocked=true;try{localStorage.setItem('mc10k','1')}catch(e){}toast('🎨 10,000! Colours & harder levels unlocked')}
+ if(P.r===R-1){over=true;
+  if(P.v>=GOAL)menu('🏁 Finished!',`You crossed the line with ${P.v.toLocaleString()}. Choose a harder level:`,levelBtns().concat([['Replay this level',build]]));
+  else menu('🏁 Finished',`You got ${P.v.toLocaleString()}. Reach 10,000 to unlock harder levels.`,[['Play again',build]]);
+ }else if(stuck()){over=true;menu('Stuck! 🧱','No way forward.',[['Restart level',build]])}}
+function stuck(){const seen=new Set([P.r+','+P.c]),q=[[P.r,P.c]];
+ while(q.length){const [r,c]=q.shift();if(r===R-1)return false;
+  for(const [dr,dc] of[[1,0],[-1,0],[0,1],[0,-1]]){const nr=r+dr,nc=c+dc;if(nr<0||nr>=R||nc<0||nc>=W)continue;
+   const ce=G[nr][nc];if(ce.hole)continue;if(ce.cube&&ce.cube.userData.v<P.v)return false;
+   const k=nr+','+nc;if(!seen.has(k)){seen.add(k);q.push([nr,nc])}}}
+ return true}
+
+// ---------- menus ----------
+function levelBtns(){return LV.map((l,i)=>[l.name+(i>0&&!unlocked?' 🔒':''),()=>{lvl=i;build()},i>0&&!unlocked])}
+function menu(t,s,btns){const o=$('ov');o.innerHTML='';const b=document.createElement('div');b.className='box';
+ b.innerHTML=`<h2>${t}</h2><p>${s}</p>`;
+ btns.forEach(([n,f,dis])=>{const e=document.createElement('button');e.textContent=n;e.disabled=!!dis;e.onclick=()=>{o.style.display='none';f()};b.appendChild(e)});
+ o.appendChild(b);o.style.display='flex'}
+$('menu').onclick=()=>menu('Menu',unlocked?'Pick a level':'Cross 10,000 to unlock harder levels',
+ levelBtns().concat([['Restart level',build],['Close',()=>{}]]));
+
+// ---------- colours (tap number, then tap colour) ----------
+const cols=['#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c','#3498db','#9b59b6','#e84393','#ecf0f1','#636e72','#2d3436','#00cec9'];
+cols.forEach(c=>{const s=document.createElement('span');s.style.background=c;s.onclick=()=>{
+ if(!sel)return;
+ if($('all').checked){gAll=c;[P.mesh,...cubes].forEach(m=>{m.userData.col=c;m.userData.custom=true;paint(m)})}
+ else{sel.userData.col=c;sel.userData.custom=true;paint(sel)}
+ $('pal').style.display='none';sel=null};$('sw').appendChild(s)});
+const ray=new THREE.Raycaster();
+function pick(x,y){
+ ray.setFromCamera(new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1),cam);
+ const h=ray.intersectObjects([P.mesh,...cubes])[0];
+ if(!h){$('pal').style.display='none';return}
+ if(!unlocked){toast('🔒 Reach 10,000 to unlock colours');return}
+ sel=h.object;$('pal').style.display='block'}
+
+// ---------- input ----------
+let sx,sy;
+renderer.domElement.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
+renderer.domElement.addEventListener('pointerup',e=>{const dx=e.clientX-sx,dy=e.clientY-sy;
+ if(Math.hypot(dx,dy)<12){pick(e.clientX,e.clientY);return}
+ if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1,0);else move(0,dy<0?1:-1)});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(k==='arrowup'||k==='w')move(0,1);else if(k==='arrowdown'||k==='s')move(0,-1);
+ else if(k==='arrowleft'||k==='a')move(-1,0);else if(k==='arrowright'||k==='d')move(1,0);else if(k==='r')build()});
+document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>{const [x,y]=b.dataset.d.split(',').map(Number);move(x,y)});
+
+// ---------- loop ----------
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+ const dt=clock.getDelta(),t=clock.elapsedTime;
+ for(let i=tw.length-1;i>=0;i--){const a=tw[i];a.t+=dt;const k=Math.min(1,a.t/a.d);a.f(k);if(k>=1){tw.splice(i,1);a.done&&a.done()}}
+ cubes.forEach((c,i)=>{c.position.y=.45+Math.sin(t*2+i)*.04;c.rotation.y=Math.sin(t+i)*.08});
+ if(P&&!busy&&!over){P.mesh.position.y=(P.base||.55)+Math.sin(t*3)*.05}
+ if(P){const tx=P.mesh.position.x,tz=P.mesh.position.z;
+  cam.position.x+=(tx-cam.position.x)*.08;cam.position.z+=(tz+7-cam.position.z)*.08;cam.position.y=6;
+  cam.lookAt(cam.position.x,0,cam.position.z-7)}
+ renderer.render(scene,cam)});
+build();
+</script></body></html>
